@@ -11,6 +11,8 @@ categories: Python
 
 核心思想：当一个线程在等待 IO 时，释放 GIL（全局解释器锁），其他线程可以继续执行，从而提高程序的整体效率。但对于 CPU 密集型任务效果不太理想。
 
+<!-- more -->
+
 使用 `concurrent.futures.ThreadPoolExecutor` 模块的 `ThreadPoolExecutor` 可以方便地实现多线程，为我们处理了所有的线程管理。
 
 在文件顶部 `from concurrent.futures import ThreadPoolExecutor, as_completed`。
