@@ -321,3 +321,7 @@ def _run_multi_thread(self):
     if errors:
         raise RuntimeError(f"backward error: {errors[0]}")
 ```
+
+## 参考
+
+<https://www.bilibili.com/video/BV1tHRQBaEdS>

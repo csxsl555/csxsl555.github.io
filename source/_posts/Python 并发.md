@@ -109,3 +109,7 @@ async def run_asyncio(tasks: int = 5) -> list[str]:
     
     return list(results)
 ```
+
+## 参考
+
+<https://www.bilibili.com/video/BV1116ABSES1>
