@@ -1,6 +1,6 @@
 <div class="tag-cloud">
   <div class="tag-cloud-title">
-    <%- _p('counter.tagcloud', site.tags.length) %>
+    标签云 — <%- site.tags.length %> 个标签
   </div>
   <div class="tag-cloud-tags">
     <%- tagcloud({min_font: 16, max_font: 28, amount: 100, orderby: 'count'}) %>
