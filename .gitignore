@@ -3,3 +3,10 @@ public/
 .deploy_git/
 db.json
 *.log
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
