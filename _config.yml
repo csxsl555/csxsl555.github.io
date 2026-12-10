@@ -114,8 +114,8 @@ ignore:
 theme: even
 
 # Deployment
-## Docs: https://hexo.io/docs/one-command-deployment
-deploy:
-  type: git
-  repo: https://github.com/csxsl555/csxsl555.github.io.git
-  branch: main
+## Deployed automatically via GitHub Actions (.github/workflows/pages.yml)
+# deploy:
+#   type: git
+#   repo: https://github.com/csxsl555/csxsl555.github.io.git
+#   branch: main
