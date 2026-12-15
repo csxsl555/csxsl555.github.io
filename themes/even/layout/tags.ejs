@@ -1,6 +1,6 @@
 <div class="tag-cloud">
   <div class="tag-cloud-title">
-    标签云 — <%- site.tags.length %> 个标签
+    <%= __('menu.tags') %> (<%= site.tags.length %>)
   </div>
   <div class="tag-cloud-tags">
     <%- tagcloud({min_font: 16, max_font: 28, amount: 100, orderby: 'count'}) %>

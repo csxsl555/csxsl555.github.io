@@ -2,7 +2,7 @@
 title: 与Python并发有关的几种方法
 date: 2026-07-15 14:00:00
 tags: [Python, 并发, 多线程, queue, 锁]
-categories: Python
+categories: Notes
 ---
 
 起因是在写 clownpiece-torch 时遇到 DAG 并行调度问题。然后发现似乎啥也没学。🤡

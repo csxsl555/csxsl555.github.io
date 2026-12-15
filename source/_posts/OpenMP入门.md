@@ -2,7 +2,7 @@
 title: OpenMP 入门
 date: 2026-07-15 16:00:00
 tags: [OpenMP, 并行计算, HPC, C++]
-categories: 并行计算
+categories: Notes
 ---
 
 ## 什么是 OpenMP

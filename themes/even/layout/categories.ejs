@@ -1,6 +1,6 @@
 <div class="categories">
   <div class="categories-title">
-    分类列表 — <%- site.categories.length %> 个分类
+    <%= __('menu.categories') %> (<%= site.categories.length %>)
   </div>
   <div class="categories-tags">
     <%- list_categories({style: null, separator: ' ', depth: '-1'}) %>

@@ -2,7 +2,7 @@
 title: NJU OS 13 - 多处理器编程
 date: 2026-07-15 18:00:00
 tags: [操作系统, OS, 并发, 并行, 多线程, pthreads]
-categories: 操作系统
+categories: Notes
 ---
 
 原视频：<https://www.bilibili.com/video/BV1vgQGBREyJ>

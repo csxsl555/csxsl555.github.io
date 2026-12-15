@@ -2,7 +2,7 @@
 title: NJU OS 14 - 并发控制：互斥
 date: 2026-07-15 20:00:00
 tags: [操作系统, OS, 并发, 互斥, mutex, 锁, Peterson算法]
-categories: 操作系统
+categories: Notes
 ---
 
 原视频：<https://www.bilibili.com/video/BV1hNdhB1Efe>

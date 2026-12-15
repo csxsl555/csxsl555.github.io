@@ -1,8 +1,8 @@
 menu:
-  home: 首页
-  archives: 归档
-  tags: 标签
-  categories: 分类
+  home: Home
+  archives: Archives
+  tags: Tags
+  categories: Categories
   about: 关于
 
 footer:
@@ -15,7 +15,7 @@ posts:
   prev_post: 上一篇
   next_post: 下一篇
   toc: 文章目录
-  readmore: 阅读更多
+  readmore: Read more
   visits: '阅读次数'
   reward: '赞赏支持'
 
@@ -26,9 +26,9 @@ copyright:
 
 counter:
   archives:
-    zero: 暂无日志
-    one: 目前共计 1 篇日志
-    other: "目前共计 %d 篇日志"
+    zero: No posts
+    one: 1 post
+    other: "%d posts"
 
   tagcloud:
     zero: 暂无标签

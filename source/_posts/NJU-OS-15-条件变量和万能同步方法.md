@@ -2,7 +2,7 @@
 title: NJU OS 15 - 并发控制：条件变量和万能同步方法
 date: 2026-07-15 22:00:00
 tags: [操作系统, OS, 并发, 条件变量, 同步, 生产者消费者]
-categories: 操作系统
+categories: Notes
 ---
 
 原视频：<https://www.bilibili.com/video/BV1t3dQBAEzd>

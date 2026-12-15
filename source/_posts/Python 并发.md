@@ -2,7 +2,7 @@
 title: Python 并发编程
 date: 2026-07-15 12:00:00
 tags: [Python, 并发, 多线程, 多进程, AsyncIO]
-categories: Python
+categories: Notes
 ---
 
 ## 多线程
