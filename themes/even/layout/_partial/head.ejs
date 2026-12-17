@@ -32,6 +32,9 @@
 <% } %>
 
 <!-- Theme styling -->
+<% if (page.content && page.content.includes('class="katex"')) { %>
+<link rel="stylesheet" href="<%- url_for('lib/katex/katex.min.css') %>" />
+<% } %>
 <link rel="stylesheet" type="text/css" href="<%- url_for('css/style.css') %>?v=<%- theme.version %>" />
 
 <!-- Analytics and push -->

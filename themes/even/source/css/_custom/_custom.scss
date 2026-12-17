@@ -2,3 +2,24 @@
 // Custom style
 // ==============================
 // You can override the variables in _variables.scss to customize the style
+
+.post-content .katex-display {
+  margin: .85em 0;
+  padding: .4em 0;
+
+  > .katex {
+    white-space: normal;
+    text-wrap: balance;
+    font-size: clamp(.9em, 4.45vw, 1.21em);
+  }
+}
+
+@media (max-width: 450px) {
+  .post-content .katex {
+    font-size: clamp(1.1em, 5.6vw, 1.21em);
+  }
+
+  .post .post-header h1.post-title {
+    font-size: clamp(19px, 6.1vw, 27px);
+  }
+}

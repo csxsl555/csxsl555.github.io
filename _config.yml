@@ -65,6 +65,10 @@ markdown:
     linkify: true
     typographer: false
   plugins:
+    - '@renbaoshuo/markdown-it-katex'
+  images:
+    post_asset: true
+    lazyload: true
   anchors:
     level: 2
     collisionSuffix: ''
@@ -78,6 +82,9 @@ index_generator:
   path: ''
   per_page: 10
   order_by: -date
+
+archive_generator:
+  per_page: 30
 
 # Category & Tag
 default_category: uncategorized
