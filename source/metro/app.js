@@ -39,8 +39,8 @@ const station = id => stationIndex.get(id)
 const routes = createRoutes(stations, fares)
 const airportStops = lines.find(line => line.id === '机场').paths[0]
 const airports = new Map([[airportStops[0], '虹桥机场'], [airportStops.at(-1), '浦东机场']])
-const defaultFrom = stations.find(s => s.name === '虹桥火车站').id
-const defaultTo = stations.find(s => s.name === '南京东路').id
+const defaultFrom = stations.find(s => s.name === '紫竹高新区').id
+const defaultTo = stations.find(s => s.name === '虹桥2号航站楼').id
 const trip = { from: defaultFrom, to: defaultTo }
 if (stationIndex.has(params.get('from')) && stationIndex.has(params.get('to')) && params.get('from') !== params.get('to')) {
   trip.from = params.get('from')
