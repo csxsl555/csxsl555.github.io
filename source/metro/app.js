@@ -1,5 +1,6 @@
-import { calculateCommute } from './commute.js'
-import { createMap } from './map.js'
+import { calculateCommute } from './commute.js?v=2'
+import { createMap } from './map.js?v=2'
+import { createRoutes, selectRoute, tripLink } from './routes.js'
 
 const byId = id => document.getElementById(id)
 const query = byId('query')
@@ -10,7 +11,7 @@ const mapPanel = byId('map-panel')
 const params = new URLSearchParams(location.search)
 
 async function readData(name) {
-  const response = await fetch('./' + name + '.json')
+  const response = await fetch('./' + name + '.json' + new URL(import.meta.url).search)
   if (!response.ok) throw new Error(name + ' 请求失败，HTTP ' + response.status)
   return response.json()
 }
@@ -32,9 +33,12 @@ function notify(text) {
 }
 
 const [stations, lines, fares] = await Promise.all(['stations', 'lines', 'fares'].map(readData))
-const stationIndex = new Map(stations.map((station, i) => [station.id, i]))
+const stationIndex = new Map(stations.map(stop => [stop.id, stop]))
 const lineColors = new Map(lines.map(line => [line.id, line.color]))
-const station = id => stations[stationIndex.get(id)]
+const station = id => stationIndex.get(id)
+const routes = createRoutes(stations, fares)
+const airportStops = lines.find(line => line.id === '机场').paths[0]
+const airports = new Map([[airportStops[0], '虹桥机场'], [airportStops.at(-1), '浦东机场']])
 const defaultFrom = stations.find(s => s.name === '虹桥火车站').id
 const defaultTo = stations.find(s => s.name === '南京东路').id
 const trip = { from: defaultFrom, to: defaultTo }
@@ -44,15 +48,13 @@ if (stationIndex.has(params.get('from')) && stationIndex.has(params.get('to')) &
 }
 const count = Number(params.get('days'))
 if (Number.isInteger(count) && count >= 1 && count <= 31) days.value = count
+let via = params.get('via')
+let selected
 
-function price(from, to) {
-  const i = stationIndex.get(from)
-  const j = stationIndex.get(to)
-  const old = fares.old[i][j]
-  const current = fares.current[i][j]
-  const oldEstimated = fares.oldEstimated[i][j]
-  const currentEstimated = fares.currentEstimated[i][j]
-  return { old, current, oldEstimated, currentEstimated, estimated: oldEstimated || currentEstimated, change: current - old }
+function lineName(id) {
+  if (id === '机场') return '市域机场线'
+  if (id === '浦江') return '浦江线'
+  return id ? id + ' 号线' : '全部线路'
 }
 
 function badges(ids) {
@@ -60,7 +62,7 @@ function badges(ids) {
     const label = node('span', id, 'badge')
     label.style.backgroundColor = lineColors.get(id)
     if (['2', '3', '7', '8', '9', '10', '13', '15', '16', '17', '18'].includes(id)) label.style.color = '#142343'
-    label.title = id === '浦江' ? '浦江线' : id + ' 号线'
+    label.title = lineName(id)
     label.setAttribute('aria-label', label.title)
     return label
   })
@@ -71,7 +73,7 @@ function renderStop(key) {
   const stop = station(trip[key])
   const label = button.querySelector('.stop-name')
   label.textContent = stop.name
-  label.classList.toggle('long', stop.name.length > 7)
+  label.classList.toggle('long', stop.name.length > 7 || (stop.name.length > 5 && stop.lines.length >= 3))
   button.querySelector('.badges').replaceChildren(...badges(stop.lines))
 }
 
@@ -79,7 +81,46 @@ const format = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 1 })
 const amount = value => '¥' + format.format(value)
 const signed = value => (value > 0 ? '+' : '') + format.format(value)
 
+function routeLabel(route, choices) {
+  if (route.via === 'metro') return '普通地铁'
+  if (route.via === 'airport') return '机场线直达'
+  if (choices.length === 2 && choices[0].via === 'metro') return '机场线换乘'
+  return '经' + station(route.via).name
+}
+
+function renderRoutes() {
+  const choices = routes(trip.from, trip.to)
+  selected = selectRoute(choices, via)
+  via = selected.via
+  const group = byId('routes')
+  group.hidden = choices.length < 2
+  group.replaceChildren(...choices.map(route => {
+    const button = node('button', routeLabel(route, choices))
+    button.type = 'button'
+    button.dataset.via = route.via
+    button.setAttribute('aria-pressed', route === selected)
+    button.append(node('b', (route.currentEstimated ? '约 ' : '') + amount(route.current)))
+    button.onclick = () => {
+      via = route.via
+      renderTrip()
+      group.querySelector('[aria-pressed=true]').focus({ preventScroll: true })
+    }
+    return button
+  }))
+  const breakdown = byId('breakdown')
+  breakdown.hidden = !selected.amount || selected.via === 'airport'
+  if (!breakdown.hidden) {
+    const airport = '市域机场线 ' + amount(selected.amount)
+    const metro = '普通地铁 ' + amount(selected.current - selected.amount)
+    const airportFirst = selected.from === trip.from || selected.to === trip.from
+    breakdown.textContent = (airportFirst ? airport + ' ＋ ' + metro : metro + ' ＋ ' + airport) +
+      ' · ' + station(via).name + '换乘'
+  }
+}
+
 function renderTicket(fare) {
+  byId('ticket-title').textContent = fare.via === 'airport' ? '市域机场线 · 单程票价'
+    : fare.amount ? '地铁与市域机场线 · 单程新票价' : '单程新票价'
   byId('current').textContent = fare.current
   byId('old').replaceChildren(String(fare.old), node('small', '元'))
   byId('change-label').textContent = fare.change < 0 ? '降价金额' : '涨价金额'
@@ -97,8 +138,8 @@ function monthDifference(value) {
 }
 
 function renderMonth() {
-  const fare = price(trip.from, trip.to)
-  const result = calculateCommute(fare.old, fare.current, days.valueAsNumber)
+  const fare = selected
+  const result = calculateCommute(fare.old, fare.current, days.valueAsNumber, fare.amount)
   const { trips, options, best, currentCost, oldCost, savings, change, bestChange } = result
   byId('day-count').value = days.value
   days.style.setProperty('--progress', ((days.valueAsNumber - 1) / 30) * 100 + '%')
@@ -109,14 +150,15 @@ function renderMonth() {
   byId('before-discounts').textContent = '不计优惠，' + monthDifference(fare.change * trips)
   byId('before-discounts').hidden = change === fare.change * trips
   const maxCost = Math.max(...options.map(option => option.total))
+  byId('options').classList.toggle('includes-airport', Boolean(fare.amount))
   byId('options').replaceChildren(...options.map(option => {
     const row = node('div', undefined, 'option' + (option === best ? ' best' : ''))
     const label = node('span', option.label)
-    if (option.rides && option.extraTrips) {
-      label.append(node('small', '+ ' + option.extraTrips + ' 次单程'))
-    } else if (option === best) {
-      label.append(node('small', '最省钱'))
-    }
+    const details = []
+    if (option.detail) details.push(option.detail)
+    if (option.rides && option.extraTrips) details.push('+ ' + option.extraTrips + ' 次单程')
+    if (!details.length && option === best) details.push('最省钱')
+    if (details.length) label.append(node('small', details.join(' ')))
     const track = node('div', undefined, 'track')
     const bar = node('i')
     bar.style.width = 100 * option.total / maxCost + '%'
@@ -124,18 +166,21 @@ function renderMonth() {
     row.append(label, track, node('b', amount(option.total)))
     return row
   }))
-  const choice = best.label + (best.rides && best.extraTrips ? '加 ' + best.extraTrips + ' 次单程' : '')
+  const choice = best.label + (best.rides && best.extraTrips ? ' 加 ' + best.extraTrips + ' 次单程' : '') +
+    (best.detail ? '（' + best.detail + '）' : '')
   const saved = savings ? '，比按次付费节省 ' + format.format(savings) + ' 元' : ''
   byId('recommend').replaceChildren(node('strong', choice + '最省钱'), '，每月 ' + format.format(best.total) + ' 元' + saved + '，' + monthDifference(bestChange) + '。')
   byId('monthly-note').textContent = (fare.estimated ? '本行程含估算票价。' : '') +
-    '按同一张上海公共交通卡在一个自然月内乘车估算，包含满额优惠。计次票用完后按次付费，不计公交换乘、其他行程和跨月余票。'
+    '按同一张上海公共交通卡在一个自然月内乘车估算，包含满额优惠。' +
+    (fare.amount ? '市域计次票每张 20 次，可续购。计次票未覆盖的区段按原价补付。' : '计次票用完后按次付费。') +
+    '不计公交换乘、其他行程和跨月余票。'
 }
 
 let mapTarget = 'to'
 let showChanges = true
 const map = createMap(byId('map'), stations, id => {
   if (choose(mapTarget, id)) {
-    const fare = price(trip.from, trip.to)
+    const fare = selected
     if (mapPanel.classList.contains('expanded') || matchMedia('(max-width: 730px)').matches) {
       notify(station(trip.from).name + ' → ' + station(trip.to).name + '　' +
         (fare.estimated ? '估算 ' : '') + amount(fare.current) + '（' + (fare.change ? signed(fare.change) + ' 元' : '不变') + '）')
@@ -147,7 +192,12 @@ function renderMap() {
   const changes = {}
   const estimated = {}
   for (const stop of stations) {
-    const fare = price(trip.from, stop.id)
+    if (stop.id === trip.from) {
+      changes[stop.id] = 0
+      estimated[stop.id] = false
+      continue
+    }
+    const fare = stop.id === trip.to ? selected : routes(trip.from, stop.id)[0]
     changes[stop.id] = fare.change
     estimated[stop.id] = fare.estimated
   }
@@ -162,7 +212,8 @@ function renderMap() {
 function renderTrip() {
   renderStop('from')
   renderStop('to')
-  renderTicket(price(trip.from, trip.to))
+  renderRoutes()
+  renderTicket(selected)
   renderMap()
   renderMonth()
 }
@@ -172,12 +223,13 @@ function setMapTarget(key) {
   byId('map-target').querySelector('span').textContent = key === 'from' ? '起点' : '终点'
 }
 
-function choose(key, id) {
+function choose(key, id, preference = 'metro') {
   if (trip[key === 'from' ? 'to' : 'from'] === id) {
     notify('起点站和终点站需要选择不同的车站')
     return false
   }
   trip[key] = id
+  via = preference
   if (key === 'from') setMapTarget('to')
   renderTrip()
   return true
@@ -188,6 +240,12 @@ let lineFilter
 const filters = byId('filters')
 const results = byId('results')
 const normalize = text => text.toLowerCase().replace(/[\s·]/g, '')
+function pickerPreference(id) {
+  if (lineFilter) return lineFilter === '机场' ? 'airport' : 'metro'
+  const other = trip[editing === 'from' ? 'to' : 'from']
+  if (via === 'airport' && airportStops.includes(id) && airportStops.includes(other)) return 'airport'
+  return normalize(query.value).includes('机场线') ? 'airport' : 'metro'
+}
 
 function renderResults() {
   const other = trip[editing === 'from' ? 'to' : 'from']
@@ -196,7 +254,8 @@ function renderResults() {
     ? Array.from(new Set(lines.find(line => line.id === lineFilter).paths.flat()), station)
     : stations
   const matches = candidates.filter(stop =>
-    (normalize(stop.name) + '站').includes(text) || stop.pinyin.includes(text) || stop.initials.includes(text))
+    (normalize(stop.name) + '站').includes(text) || stop.pinyin.includes(text) || stop.initials.includes(text) ||
+    airports.get(stop.id)?.includes(text) || (stop.lines.includes('机场') && '市域机场线'.includes(text)))
   if (text) {
     const score = stop => {
       const keys = [normalize(stop.name), stop.pinyin, stop.initials]
@@ -214,17 +273,17 @@ function renderResults() {
     result.dataset.id = stop.id
     result.disabled = stop.id === other
     result.setAttribute('aria-current', trip[editing] === stop.id)
-    const routes = node('span', undefined, 'badges')
-    routes.append(...badges(stop.lines))
+    const lineBadges = node('span', undefined, 'badges')
+    lineBadges.append(...badges(stop.lines))
     const preview = node('span', undefined, 'fare')
     if (result.disabled) {
       preview.textContent = editing === 'from' ? '已选终点' : '已选起点'
     } else {
-      const fare = price(stop.id, other)
+      const fare = selectRoute(routes(stop.id, other), pickerPreference(stop.id))
       preview.append(node('b', amount(fare.current)), fare.estimated ? '估算 ' : '',
         fare.change === 0 ? '不变' : signed(fare.change) + ' 元')
     }
-    result.append(node('span', stop.name), routes, preview)
+    result.append(node('span', stop.name), lineBadges, preview)
     return result
   }))
   results.scrollTop = 0
@@ -246,10 +305,10 @@ function openPicker(key) {
 }
 
 for (const line of [{ id: '', color: 'transparent' }, ...lines]) {
-  const button = node('button', line.id || '全部')
+  const button = node('button', line.id === '机场' ? lineName(line.id) : line.id || '全部')
   button.type = 'button'
   button.dataset.id = line.id
-  button.setAttribute('aria-label', line.id === '浦江' ? '浦江线' : line.id ? line.id + ' 号线' : '全部线路')
+  button.setAttribute('aria-label', lineName(line.id))
   button.style.setProperty('--color', line.color)
   button.addEventListener('click', () => filterLine(line.id))
   filters.append(button)
@@ -282,13 +341,21 @@ results.addEventListener('keydown', event => {
 })
 results.addEventListener('click', event => {
   const button = event.target.closest('button')
-  if (button && choose(editing, button.dataset.id)) {
+  if (button && choose(editing, button.dataset.id, pickerPreference(button.dataset.id))) {
     picker.close()
     map.reset()
   }
 })
 byId('from').onclick = () => openPicker('from')
 byId('to').onclick = () => openPicker('to')
+byId('airport').onclick = () => {
+  trip.from = airportStops[0]
+  trip.to = airportStops.at(-1)
+  via = 'airport'
+  setMapTarget('to')
+  renderTrip()
+  map.reset()
+}
 byId('swap-button').onclick = () => {
   const from = trip.from
   trip.from = trip.to
@@ -297,9 +364,7 @@ byId('swap-button').onclick = () => {
 }
 days.oninput = renderMonth
 byId('share').onclick = async () => {
-  const url = new URL(location.href)
-  url.search = new URLSearchParams({ ...trip, days: days.value })
-  await navigator.clipboard.writeText(url.href)
+  await navigator.clipboard.writeText(tripLink(location.href, trip, days.value, via))
   notify('已复制行程链接，包含通勤天数')
 }
 byId('zoom-in').onclick = map.zoomIn
@@ -342,9 +407,9 @@ for (const [index, km] of [4, 8, 12, 16, 23, 30, 40, 50, 65, 80, 95, 110, 125].e
   row.insertCell().textContent = 6 + 10 * index + ' 公里'
   row.insertCell().textContent = km + ' 公里'
 }
-byId('discount-info').textContent = '每月从零开始累计交通卡消费。调价前从满 70 元的当次开始打九折，调价后按满 90 元的下一次开始打九折估算。'
-byId('pass-info').textContent = '计次票有四种，35 次 190 元、45 次 210 元、60 次 270 元、90 次 390 元。有效期为激活当天及之后 30 个自然日。每种方案按购买一张票、用完后使用交通卡计算，购票金额不计入满额优惠。'
-byId('source-info').textContent = '调价时的 1 至 18 号线和浦江线共 415 座车站。浦东南路和国家会展中心各有两座同名车站，请按线路选择。85,905 组行程中，84,366 组有第三方整理的上海地铁新旧票价记录。其余 1,539 组按最短行程的里程估算缺少的票价，页面会标明估算项。地图颜色包含估算数据，示意图不按地理比例绘制。'
+byId('discount-info').textContent = '调价前后的月费按同一张上海公共交通卡估算。地铁和市域机场线合并累计，调价前从满 70 元的当次开始打九折，调价后按满 90 元的下一次开始打九折估算。即使单程价格不变，每月费用也可能变化。'
+byId('pass-info').textContent = '普通地铁计次票有四种，35 次 190 元、45 次 210 元、60 次 270 元、90 次 390 元。市域计次票每张 20 次，按区间票价的七折计算，每次至少 3 元，用完可续购。站内换乘时两种计次票可以组合使用，各抵扣对应区段，购票金额和补扣费用不计入满额优惠。'
+byId('source-info').textContent = '共收录 ' + stations.length + ' 座车站，其中市域机场线 ' + airportStops.length + ' 站。浦东南路和国家会展中心各有两座同名车站，请按线路选择。普通地铁票价采用第三方整理的站间票价记录，缺少记录时按最短行程的里程估算。机场线采用公布的站间票价，换乘行程按区段合计。页面会标明估算项。地图按普通地铁优先显示各站涨价金额，已选择的终点按所选路线显示。示意图不按地理比例绘制。'
 for (const [title, href] of [
   ['调价前票价', 'https://github.com/Naptie/openmetro/blob/a25b71f8a1e815b3c37aaed82e5ad561a6544006/data/cn-shanghai/fares.json'],
   ['调价后票价', 'https://github.com/SteveTDX/shanghai-metro-fare-map/blob/d10baa2db78c72a61df8edb6b7c401b4dfa1a7d0/work/map_data.json'],

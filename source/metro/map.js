@@ -1,11 +1,12 @@
-import { positions } from './layout.js'
+import { positions, airportBends } from './layout.js?v=2'
 
 const colors = ['#168564', '#e5b231', '#ef812c', '#d94943']
 const center = { x: 66, y: 48.5 }
 const important = [
   '人民广场', '虹桥火车站', '徐家汇', '陆家嘴', '静安寺', '世纪大道', '上海火车站',
   '上海南站', '五角场', '南京东路', '中山公园', '龙阳路', '莘庄', '迪士尼', '滴水湖',
-  '浦东1号2号航站楼', '花桥', '新江湾城', '顾村公园', '西岑', '奉贤新城', '东方体育中心',
+  '浦东1号2号航站楼', '虹桥2号航站楼', '三林南', '康桥东', '上海国际旅游度假区',
+  '花桥', '新江湾城', '顾村公园', '西岑', '奉贤新城', '东方体育中心', '景洪路', '中春路',
   '上海松江站', '嘉定新城', '七宝', '沈杜公路', '长江南路', '嘉定北', '佘山', '曹路'
 ]
 
@@ -22,6 +23,11 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value))
 }
 
+function lineName(id) {
+  if (id === '机场') return '市域机场线'
+  return id === '浦江' ? '浦江线' : id + '号线'
+}
+
 function position(station) {
   if (station.name === '国家会展中心' && station.lines.includes('17')) return [24, 48]
   if (station.name === '浦东南路' && station.lines.includes('14')) return [85, 42]
@@ -30,15 +36,16 @@ function position(station) {
 
 // 每个转弯处使用一小段圆弧，共用区间的两条线路并排显示。
 function track(stops, line, spacing) {
-  const points = stops.map(stop => {
+  const points = stops.flatMap(stop => {
     let { x, y } = stop
+    if (line === '机场') return [[x, y], ...(airportBends[stop.name] ?? [])]
     if (stop.lines.includes('3') && stop.lines.includes('4') && (line === '3' || line === '4')) {
       const gap = line === '3' ? -spacing : spacing
       if (x < 55) x += gap
       if (y < 40) y += gap
     }
     if (['虹桥火车站', '虹桥2号航站楼'].includes(stop.name)) y += line === '10' ? spacing : -spacing
-    return [x, y]
+    return [[x, y]]
   })
   let path = 'M' + points[0]
   for (let i = 1; i < points.length - 1; i++) {
@@ -87,11 +94,11 @@ export function createMap(container, stations, onSelect, lines) {
   for (const { id, color, paths } of lines) {
     for (const path of paths) {
       const route = path.map(key => byId.get(key))
-      if (route[0] !== route.at(-1)) {
+      if (route[0] !== route.at(-1) && id !== '机场') {
         route[0].terminal = id
         route.at(-1).terminal = id
       }
-      const node = element('path', { stroke: color })
+      const node = element('path', { stroke: color, 'data-line': id })
       tracks.push({ route, id, node })
       rails.append(node)
     }
@@ -196,6 +203,21 @@ export function createMap(container, stations, onSelect, lines) {
       occupied.push({ x: x - 4, y: y - 4, w: w + 8, h: h + 8 })
     }
 
+    // 两座机场站同时服务普通地铁，在线路中段标注市域机场线。
+    if (!changes && byLine.has('机场')) {
+      const x = (64 - cx) * scale * aspect + originX - 31
+      const y = (74 - cy) * scale + originY + r + 4
+      if (x > 0 && x + 62 < width && y > 0 && y + 16 < height &&
+        !clash(x, y, 62, 16) && !visible.some(s => s.px > x - r && s.px < x + 62 + r &&
+          s.py > y - r && s.py < y + 16 + r)) {
+        annotations.append(
+          element('rect', { x, y, width: 62, height: 16, rx: 4, fill: byLine.get('机场') }),
+          element('text', { class: 'metro-number', x: x + 31, y: y + 11.5 }, lineName('机场'))
+        )
+        occupied.push({ x, y, w: 62, h: 16 })
+      }
+    }
+
     for (const stop of visible) {
       if (stop.id === from || stop.id === to) continue
       const { px, py, name, terminal, lines } = stop
@@ -211,7 +233,8 @@ export function createMap(container, stations, onSelect, lines) {
         [px + gap, py + gap], [px - w - gap, py - h - gap],
         [px + gap, py - h - gap], [px - w - gap, py + gap]
       ]
-      const margin = scale < 8 && priority(stop) > 80 ? -1.2 : r
+      if (lines.includes('机场')) choices.unshift([px - w / 2, py + gap])
+      const margin = scale < 8 && priority(stop) > 80 ? (scale < 3.5 ? 1.5 : 0) : r
       const place = choices.find(([x, y]) => x >= 3 && x + w <= width - 3 &&
         y >= 3 && y + h <= height - 3 && !clash(x - 3, y - 2, w + 6, h + 4) &&
         !visible.some(other => other !== stop &&
@@ -327,7 +350,7 @@ export function createMap(container, stations, onSelect, lines) {
     hovered = stop
     svg.classList.add('is-over')
     stop.dot.classList.add('is-hover')
-    const names = stop.lines.map(id => id === '浦江' ? '浦江线' : id + '号线')
+    const names = stop.lines.map(lineName)
     tip.textContent = [stop.name, names.join(' / '), description(stop)]
       .filter(Boolean).join(' · ')
     tip.hidden = false

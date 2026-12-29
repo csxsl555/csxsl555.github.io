@@ -60,6 +60,10 @@ h2 { font-size: 18px; gap: 9px; line-height: 1.4 }
 h2 .icon { color: var(--accent); width: 22px; height: 22px; stroke-width: 2 }
 .journey { padding: 20px var(--pad) 22px }
 .text-button { color: var(--muted); gap: 4px; font-size: 13px; padding: 6px; border-radius: 7px; margin-right: -6px }
+.journey .section-head { gap: 10px }
+#airport { margin-left: auto; color: #00747e; background: #e8f7f7; padding-inline: 9px }
+#airport:hover { background: #d7f0f1 }
+#airport .icon { width: 17px }
 .trip-inputs { position: relative; margin-top: 17px; display: grid; gap: 10px }
 .stop {
   display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 16px;
@@ -86,6 +90,17 @@ h2 .icon { color: var(--accent); width: 22px; height: 22px; stroke-width: 2 }
 }
 #swap-button:hover { background: var(--accent); color: white; border-color: var(--accent) }
 #swap-button .icon { stroke-width: 2.2 }
+#routes { display: flex; gap: 7px; margin-top: 13px }
+#routes button {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 5px; flex-wrap: wrap;
+  padding: 8px 3px; font-size: 13px; color: #475a74; border: 1px solid var(--border); border-radius: 9px;
+}
+#routes b { font-size: 15px; line-height: 1.2 }
+#routes button:hover { background: #f3f8fc }
+#routes [aria-pressed=true] { color: #006873; border-color: #008b95; background: #ecf9fa }
+#routes [data-via=metro][aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--pale) }
+#routes:has(:nth-child(3)) button { flex-direction: column; gap: 2px }
+#breakdown { font-size: 13px; color: #42516a; text-align: center; margin-top: 11px; text-wrap: balance }
 .ticket {
   grid-column: 1; border: 0; display: flex; flex-direction: column; color: white; overflow: hidden;
   background: linear-gradient(114deg, #214ecf 6%, #285ee5 58%, #3882f5);
@@ -180,6 +195,8 @@ body:has(dialog[open]), body:has(.expanded) { overflow: hidden }
 .track i { display: block; height: 100%; background: #b4c7ed; border-radius: inherit }
 .option b { text-align: right; font-size: 15px; font-weight: 600 }
 .option.best, .option.best small { color: var(--green); font-weight: 600 }
+.includes-airport .option { grid-template-columns: min(236px, 48%) 1fr 74px; margin-block: 8px; line-height: 1.45 }
+.includes-airport small { display: block; margin-left: 0 }
 .best .track i { background: var(--green) }
 .recommend { padding: 13px 18px; border-radius: 10px; background: #ecf8f4; color: #106749; font-size: 14px; margin-top: 20px }
 .note { margin-top: 14px; color: var(--muted); font-size: 13px }
@@ -199,8 +216,10 @@ dialog::backdrop { background: #0c193e66; backdrop-filter: blur(3px) }
 #query { flex: 1; width: 0; padding: 11px 0; outline: none; border: 0; background: transparent; color: var(--ink); font-size: 16px }
 #filters { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin: 16px 0 10px }
 #filters button { font-size: 14px; border-radius: 6px; min-height: 34px; font-weight: 600; border-bottom: 3px solid var(--color); background: #f3f6fb }
+#filters [data-id=机场] { grid-column: 1 / -1; color: #006873; background: #e8f7f7 }
 #filters button:hover { background: #e1ebff }
 #filters button[aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent) }
+#filters [data-id=机场][aria-pressed=true] { border-color: #00747e; background: #00747e }
 #matches { font-size: 13px; color: var(--muted); padding: 5px 0 10px }
 #results { height: min(420px, 51dvh); overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border); padding: 0 12px 10px }
 .result {
@@ -219,7 +238,7 @@ article h3:first-child { margin-top: 5px }
 table { width: 100%; border-collapse: collapse; text-align: center; font-size: 14px }
 th { background: var(--pale); font-weight: 600 }
 th, td { border-bottom: 1px solid #e9edf5; padding: 7px 4px }
-#notice { position: fixed; bottom: 35px; left: 50%; transform: translateX(-50%); background: #132347; color: white; border-radius: 12px; font-size: 14px; padding: 10px 16px; width: max-content; max-width: 90vw; z-index: 9 }
+#notice { position: fixed; bottom: 35px; left: 50%; transform: translateX(-50%); background: #132347; color: white; border-radius: 12px; font-size: 14px; padding: 10px 16px; width: max-content; max-width: 90vw; z-index: 9; pointer-events: none }
 @media (min-width: 1550px) {
   .wrap { width: min(1360px, 90%) }
   .overview { grid-template-columns: 420px minmax(0, 1fr) }
@@ -267,6 +286,12 @@ th, td { border-bottom: 1px solid #e9edf5; padding: 7px 4px }
   .stop-caption { flex-shrink: 0 }
   .stop-name { font-size: 17px }
   .stop-name.long { font-size: 15px }
+  .stop-text:has(.long) { display: grid; gap: 1px }
+  .journey .section-head { gap: 6px }
+  .text-button { font-size: 12px }
+  #airport { padding-inline: 6px }
+  .includes-airport .option { grid-template-columns: 50% 1fr 68px }
+  #routes button, #breakdown { font-size: 12px }
   .badges { gap: 3px; max-width: 89px }
   .badge { font-size: 11px; min-width: 19px; line-height: 19px }
   #swap-button { right: 12px; width: 33px; height: 33px }
@@ -319,10 +344,13 @@ th, td { border-bottom: 1px solid #e9edf5; padding: 7px 4px }
   .map-head h2 .icon { display: none }
   .switcher button { padding-inline: 6px }
   .result .badges { max-width: 62px }
+  #airport .icon, #share .icon { display: none }
+  .result .fare b { display: block; margin: 0 }
 }
 @media (max-height: 540px) {
   #filters { display: flex; overflow-x: auto; margin-block: 5px }
   #filters button { min-width: 38px }
+  #filters [data-id=机场] { min-width: 84px }
   .dialog-head { padding-block: 6px }
   #matches { padding-block: 2px }
   .expanded .map-head, .expanded .map-foot { padding-block: 4px; min-height: 0 }

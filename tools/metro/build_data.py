@@ -19,6 +19,23 @@ PRONUNCIATIONS = {
     "虹莘路": ["hong", "xin", "lu"],
     "长风公园": ["chang", "feng", "gong", "yuan"],
 }
+AIRPORT_STOPS = (
+    "虹桥2号航站楼", "中春路", "景洪路", "三林南", "康桥东", "上海国际旅游度假区", "浦东1号2号航站楼",
+)
+# 机场线独立乘坐的站间票价，按上述车站顺序列出每站至后续各站的金额。
+AIRPORT_FARES = (
+    (4, 9, 11, 17, 20, 26),
+    (7, 9, 14, 17, 24),
+    (4, 8, 11, 17),
+    (6, 9, 15),
+    (4, 10),
+    (7,),
+)
+# 这些 9 号线车站还可经中春路前往三林南及以东各站。
+VIA_ZHONGCHUN = {
+    "上海松江站", "醉白池", "松江体育中心", "松江新城", "松江大学城", "洞泾",
+    "佘山", "泗泾", "九亭", "七宝", "星中路",
+}
 
 
 def save(path, data):
@@ -124,6 +141,83 @@ def build_fares(stations, graph, current):
     return matrix
 
 
+def add_airport(stations, lines, fares, current):
+    line = next(line for line in current["lines"] if line["id"] == "51")
+    assert tuple(current["stations"][i]["n"] for i in line["paths"][0]) == AIRPORT_STOPS
+    original_count = len(stations)
+    locations = {s["name"]: s["location"] for s in read("names")["records"] if s["name"] in AIRPORT_STOPS}
+    for s in stations:
+        if s["name"] in AIRPORT_STOPS:
+            s["lines"].append("机场")
+    for i, name in enumerate(AIRPORT_STOPS[3:6], 601):
+        location = locations[name]
+        station = station_record({
+            "name": name, "id": str(i), "lines": ["机场"], "lat": location["lat"], "lng": location["lon"],
+        })
+        station["crs"] = location["crs"]
+        stations.append(station)
+
+    by_name = {s["name"]: i for i, s in enumerate(stations)}
+    stops = [by_name[name] for name in AIRPORT_STOPS]
+    hongqiao, zhongchun, jinghong, sanlin, kangqiao, resort, pudong = stops
+    station_index = {s["n"]: i for i, s in enumerate(current["stations"])}
+    missing = {frozenset(row) for row in current["estimated"]}
+    ids = [s["id"] for s in stations]
+    lines.append({"id": "机场", "color": line["color"], "paths": [[ids[i] for i in stops]]})
+    for key, table in fares.items():
+        empty = False if key.endswith("Estimated") else 0
+        for row in table:
+            row.extend([empty] * 3)
+        table.extend([[empty] * len(stations) for _ in range(3)])
+
+    suburban = {}
+    for i, j in combinations(range(7), 2):
+        a, b = sorted((stops[i], stops[j]), key=ids.__getitem__)
+        amount = AIRPORT_FARES[i][j - i - 1]
+        suburban[ids[a] + "-" + ids[b]] = [{
+            "from": ids[a], "to": ids[b], "amount": amount,
+            "old": amount, "current": amount, "oldEstimated": False, "currentEstimated": False,
+        }]
+
+    # 与地铁连续计费时，市域段按里程计价，短途区间不收取 4 元起乘价。
+    def add_transfer(origin, destination, via, amount):
+        a, b = sorted((origin, destination), key=ids.__getitem__)
+        entry, exit_stop = (via, destination) if a == origin else (destination, via)
+        option = {"from": ids[entry], "to": ids[exit_stop], "amount": amount}
+        for period in ("old", "current"):
+            option[period] = fares[period][origin][via] + amount
+            flag = period + "Estimated"
+            option[flag] = fares[flag][origin][via]
+        # 经景洪路前往机场线独有车站时，可与普通路径的总票价交叉核验。
+        if via == jinghong and destination in (sanlin, kangqiao, resort):
+            x = station_index[stations[origin]["name"]]
+            y = station_index[stations[destination]["name"]]
+            if frozenset((x, y)) not in missing and int(current["fare"][x][y], 36) != option["current"]:
+                option["currentEstimated"] = True
+        suburban.setdefault(ids[a] + "-" + ids[b], []).append(option)
+
+    for origin in range(original_count):
+        if origin in (zhongchun, jinghong):
+            continue
+        if origin not in (hongqiao, pudong):
+            add_transfer(origin, hongqiao, zhongchun, 2)
+            add_transfer(origin, pudong, jinghong, 17)
+        for destination, amount in ((sanlin, 2), (kangqiao, 8), (resort, 11)):
+            add_transfer(origin, destination, jinghong, amount)
+        if stations[origin]["name"] in VIA_ZHONGCHUN:
+            for destination, amount in ((sanlin, 9), (kangqiao, 14), (resort, 17), (pudong, 24)):
+                add_transfer(origin, destination, zhongchun, amount)
+
+    # 仅机场线经过的三座车站，默认价格使用直达或经景洪路的行程。
+    for j in range(original_count, len(stations)):
+        for i in range(j):
+            option = suburban[ids[i] + "-" + ids[j]][0]
+            for key, table in fares.items():
+                table[i][j] = table[j][i] = option[key]
+    fares["airport"] = suburban
+    assert len(suburban) == 2076
+
+
 def verify(stations, fares):
     assert [old_price(m) for m in (6000, 6001, 16000, 16001)] == [3, 4, 4, 5]
     for price, km in enumerate((4, 8, 12, 16, 23, 30, 40, 50, 65, 80), 3):
@@ -151,6 +245,7 @@ def main():
     stations, lines, graph = build_network(read("network"), current)
     fares = build_fares(stations, graph, current)
     verify(stations, fares)
+    add_airport(stations, lines, fares, current)
     TARGET.mkdir(parents=True, exist_ok=True)
     save(TARGET / "stations.json", stations)
     save(TARGET / "lines.json", lines)

@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6fa">
-  <meta name="description" content="按上海地铁起点和终点查询 2026 年 12 月调价前后的单程票价，在地图上查看涨价金额，比较每月通勤的付费方式。">
+  <meta name="description" content="查询上海地铁和市域机场线在 2026 年 12 月调价前后的单程票价，在地图上查看涨价金额，比较每月通勤的付费方式。">
   <title>上海地铁票价查询 · csxsl's blog</title>
   <link rel="icon" type="image/svg+xml" href="./metro.svg">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?v=2">
   <link rel="stylesheet" href="./map.css">
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -17,6 +17,7 @@
     <symbol id="back" viewBox="0 0 24 24"><path d="M20 12H4m7 7-7-7 7-7"/></symbol>
     <symbol id="route" viewBox="0 0 24 24"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M9 6h8a3 3 0 0 1 0 6H7a3 3 0 0 0 0 6h8"/></symbol>
     <symbol id="link" viewBox="0 0 24 24"><path d="m10 14 4-4m-3-3 2-2a4.25 4.25 0 0 1 6 6l-2 2m-4 4-2 2a4.25 4.25 0 0 1-6-6l2-2"/></symbol>
+    <symbol id="plane" viewBox="0 0 24 24"><path d="m3 14 7-3-5-7 2-1 8 6 4-2c3-1 4 2 1 4L6 17l-4-5 1-1 3 2M3 21h18"/></symbol>
     <symbol id="swap" viewBox="0 0 24 24"><path d="M8 19V4L4 8m12-3v15l4-4"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="fold" viewBox="0 0 24 24"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3Zm6-3v15m8-12v15"/></symbol>
@@ -49,6 +50,7 @@
         <section class="panel journey">
           <div class="section-head">
             <h2><svg class="icon"><use href="#route"/></svg>选择行程</h2>
+            <button class="text-button" id="airport" type="button" title="查看虹桥机场至浦东机场的直达票价"><svg class="icon"><use href="#plane"/></svg>市域机场线</button>
             <button class="text-button" id="share" type="button" aria-label="复制行程链接"><svg class="icon"><use href="#link"/></svg>复制链接</button>
           </div>
           <div class="trip-inputs">
@@ -64,10 +66,12 @@
             </button>
             <button type="button" id="swap-button" class="icon-button" title="交换起点和终点" aria-label="交换起点和终点"><svg class="icon"><use href="#swap"/></svg></button>
           </div>
+          <div id="routes" role="group" aria-label="选择乘车路线" hidden></div>
+          <p id="breakdown" hidden></p>
         </section>
         <section class="ticket" aria-label="单程票价对比" aria-live="polite">
           <div class="ticket-top">
-            <h2>单程新票价</h2>
+            <h2 id="ticket-title">单程新票价</h2>
             <p class="price"><span>¥</span><strong id="current"></strong></p>
             <span id="ticket-status" hidden></span>
           </div>
@@ -159,13 +163,17 @@
       <button type="button" class="icon-button dismiss" aria-label="关闭计价规则"><svg class="icon"><use href="#close"/></svg></button>
     </div>
     <article>
-      <h3>单程基准票价</h3>
-      <p>2026 年 12 月 1 日起，上海地铁调整了分段计价标准。本站比较普通地铁单程票价，不包含磁浮线、金山铁路、市域机场线及其他市域线。</p>
+      <h3>普通地铁</h3>
+      <p>2026 年 12 月 1 日起，上海地铁 1 至 18 号线和浦江线按以下标准分段计价。</p>
       <table>
         <thead><tr><th>单程票价</th><th>调价前里程上限</th><th>调价后里程上限</th></tr></thead>
         <tbody id="limits"></tbody>
       </table>
       <p>原标准超过 6 公里后每 10 公里增加 1 元，新标准超过 50 公里后每 15 公里增加 1 元。每档包含里程上限。</p>
+      <h3>市域机场线</h3>
+      <p>市域机场线此次未调价。单独乘坐时，起乘价为 4 元，每公里 0.45 元，全程 26 元。票价按元计算，尾数超过 0.5 元时进位。</p>
+      <p>在中春路或景洪路站内换乘，机场线按里程计费，免收起乘价，再加上普通地铁票价。两座机场的航站楼站需要出站换乘，两次乘车分别查询和计费。</p>
+      <p>起点或终点在机场线上时，可查看机场线直达或站内换乘的费用。多条路线可选时，点击路线切换票价和通勤费用。实际扣费以车站系统判定的乘车路径为准。</p>
       <h3>通勤费用</h3>
       <p id="discount-info"></p>
       <p id="pass-info"></p>
@@ -173,6 +181,7 @@
       <p id="source-info"></p>
       <p id="source-links"></p>
       <p><a href="https://jtw.sh.gov.cn/zxzfxx/20261120/cf0d77dcb4414d5dbdc13b0edb455bba.html" target="_blank" rel="noopener">上海市交通委票价批复</a> · <a href="https://cmp.whlyj.sh.gov.cn/CMP/news_view.ac?id=cfc0e0dc94c54753b93fccb733bccc5a" target="_blank" rel="noopener">上海地铁优惠措施</a></p>
+      <p><a href="https://fgw.sh.gov.cn/fgw_jjjctk/20241115/54a1241ac96941f78f38a2609579d6b3.html" target="_blank" rel="noopener">市域线票价机制</a> · <a href="https://sghexport.shobserver.com/html/baijiahao/2024/12/26/1485563.html" target="_blank" rel="noopener">市域机场线站间票价表</a> · <a href="https://m.thepaper.cn/newsDetail_forward_31106277" target="_blank" rel="noopener">站内换乘说明</a></p>
     </article>
   </dialog>
   <div role="status" id="notice" hidden></div>
