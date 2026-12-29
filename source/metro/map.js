@@ -1,0 +1,420 @@
+import { positions } from './layout.js'
+
+const colors = ['#168564', '#e5b231', '#ef812c', '#d94943']
+const center = { x: 66, y: 48.5 }
+const important = [
+  '人民广场', '虹桥火车站', '徐家汇', '陆家嘴', '静安寺', '世纪大道', '上海火车站',
+  '上海南站', '五角场', '南京东路', '中山公园', '龙阳路', '莘庄', '迪士尼', '滴水湖',
+  '浦东1号2号航站楼', '花桥', '新江湾城', '顾村公园', '西岑', '奉贤新城', '东方体育中心',
+  '上海松江站', '嘉定新城', '七宝', '沈杜公路', '长江南路', '嘉定北', '佘山', '曹路'
+]
+
+const river = 'M-16 83 Q9 87 24 92 T45 91 C59 90 61 95 65 86 S72 75 69 68 S60 62 65 60 Q69 58 74 58.3 C83 59 84 57 81 53 S74 45 79 42 C82 40 89 45 94 38 S91 32 97 29 C106 24 93 20 92 13 S90 5 85 -6'
+
+function element(tag, attrs = {}, value) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag)
+  for (const [key, attr] of Object.entries(attrs)) node.setAttribute(key, attr)
+  if (value !== undefined) node.textContent = value
+  return node
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value))
+}
+
+function position(station) {
+  if (station.name === '国家会展中心' && station.lines.includes('17')) return [24, 48]
+  if (station.name === '浦东南路' && station.lines.includes('14')) return [85, 42]
+  return positions[station.name]
+}
+
+// 每个转弯处使用一小段圆弧，共用区间的两条线路并排显示。
+function track(stops, line, spacing) {
+  const points = stops.map(stop => {
+    let { x, y } = stop
+    if (stop.lines.includes('3') && stop.lines.includes('4') && (line === '3' || line === '4')) {
+      const gap = line === '3' ? -spacing : spacing
+      if (x < 55) x += gap
+      if (y < 40) y += gap
+    }
+    if (['虹桥火车站', '虹桥2号航站楼'].includes(stop.name)) y += line === '10' ? spacing : -spacing
+    return [x, y]
+  })
+  let path = 'M' + points[0]
+  for (let i = 1; i < points.length - 1; i++) {
+    const [x, y] = points[i]
+    const near = ([u, v]) => {
+      const k = Math.min(.25, .7 / Math.hypot(u - x, v - y))
+      return [x + (u - x) * k, y + (v - y) * k]
+    }
+    path += ' L' + near(points[i - 1]) + ' Q' + [x, y] + ' ' + near(points[i + 1])
+  }
+  return path + ' L' + points.at(-1)
+}
+
+function changeText(change) {
+  if (change == null) return '暂无对比'
+  if (!change) return '票价不变'
+  return (change > 0 ? '上涨 ' : '下降 ') + Math.abs(change) + ' 元'
+}
+
+export function createMap(container, stations, onSelect, lines) {
+  const svg = element('svg', {
+    class: 'metro-diagram', role: 'group', tabindex: 0,
+    'aria-label': '地铁线路示意图，可选择车站。方向键移动，加号、减号缩放。'
+  })
+  const drawing = element('g')
+  const rails = element('g', { class: 'metro-rails' })
+  const dots = element('g')
+  const labels = element('g')
+  const pins = element('g')
+  drawing.append(element('path', { class: 'metro-river', d: river }), rails, dots)
+  svg.append(drawing, labels, pins)
+  const tip = document.createElement('div')
+  tip.className = 'metro-tooltip'
+  tip.hidden = true
+  container.replaceChildren(svg, tip)
+
+  const byLine = new Map(lines.map(line => [line.id, line.color]))
+  const stops = stations.map(station => {
+    const [x, y] = position(station)
+    const dot = element('circle', { cx: x, cy: y, 'data-stop': station.id })
+    dots.append(dot)
+    return { ...station, x, y, dot, terminal: null }
+  })
+  const byId = new Map(stops.map(stop => [stop.id, stop]))
+  const tracks = []
+  for (const { id, color, paths } of lines) {
+    for (const path of paths) {
+      const route = path.map(key => byId.get(key))
+      if (route[0] !== route.at(-1)) {
+        route[0].terminal = id
+        route.at(-1).terminal = id
+      }
+      const node = element('path', { stroke: color })
+      tracks.push({ route, id, node })
+      rails.append(node)
+    }
+  }
+
+  // 优先标注交通枢纽，缩放时依次显示换乘站和普通站。
+  const priority = stop => {
+    const rank = important.indexOf(stop.name)
+    return rank === -1 ? (stop.terminal ? 30 : stop.lines.length) : 100 - rank
+  }
+  stops.sort((a, b) => priority(b) - priority(a))
+
+  let from, to, changes, estimated
+  let width, height, minScale, scale
+  let originX, originY
+  let aspect = 1
+  let cx = center.x
+  let cy = center.y
+  let radius
+  let frame = 0
+  let hovered
+  const pointers = new Map()
+  let tap
+
+  function description(stop) {
+    if (!changes || stop.id === from) return ''
+    const amount = changes[stop.id]
+    return changeText(amount) + (estimated?.[stop.id] && amount != null ? '（估算）' : '')
+  }
+
+  function paint() {
+    for (const { node, route, id } of tracks) {
+      node.setAttribute('d', track(route, id, Math.min(.35, radius * .56)))
+    }
+    for (const stop of stops) {
+      const { id, lines, dot } = stop
+      const change = changes?.[id]
+      const transfer = lines.length > 1
+      let color = transfer ? '#384e6a' : byLine.get(lines[0])
+      let fill = 'white'
+      if (changes) {
+        color = 'white'
+        fill = change == null ? '#9baabe' : colors[clamp(change, 0, 3)]
+      }
+      dot.setAttribute('fill', fill)
+      dot.setAttribute('stroke', color)
+      dot.setAttribute('stroke-width', (changes ? .29 : .42) * radius)
+      dot.setAttribute('r', radius * (transfer ? 1.12 : .9))
+      dot.setAttribute('aria-label', [stop.name, description(stop)].filter(Boolean).join('，'))
+    }
+  }
+
+  function labelStations() {
+    const visible = []
+    for (const stop of stops) {
+      stop.px = (stop.x - cx) * scale * aspect + originX
+      stop.py = (stop.y - cy) * scale + originY
+      if (stop.px > 0 && stop.px < width && stop.py > 0 && stop.py < height) visible.push(stop)
+    }
+    const occupied = [
+      { x: 0, y: 0, w: 196, h: 58 },
+      { x: width - 58, y: height - 140, w: 58, h: 140 }
+    ]
+    const clash = (x, y, w, h) => occupied.some(box =>
+      box.x < x + w && box.y < y + h && box.x + box.w > x && box.y + box.h > y)
+    const annotations = document.createDocumentFragment()
+    const flags = document.createDocumentFragment()
+    const size = clamp(10 + scale / 4, 11, 14)
+    const r = radius * scale
+
+    const endpoints = [[from, '起点', '#2255d8'], [to, '终点', '#152b55']]
+    for (const [id] of endpoints) {
+      if (!id) continue
+      const { px, py } = byId.get(id)
+      occupied.push({ x: px - 6, y: py - 6, w: 12, h: 12 })
+    }
+    for (const [id, caption, color] of endpoints) {
+      if (!id) continue
+      const { px, py, name } = byId.get(id)
+      if (px < 0 || px > width || py < 0 || py > height) continue
+      const w = 51 + name.length * 12
+      const h = 26
+      const mid = clamp(px - w / 2, 4, width - 4 - w)
+      const choices = [
+        [mid, py - h - 16], [mid, py + 16],
+        [px + 14, py - h / 2], [px - w - 14, py - h / 2],
+        [mid, py - h * 2 - 24], [mid, py + h + 24],
+        [4, py - h - 16], [width - 4 - w, py - h - 16]
+      ]
+      const [x, y] = choices.find(([left, top]) =>
+        left >= 3 && top >= 3 && left + w <= width - 3 && top + h <= height - 3 &&
+        !clash(left, top, w, h)) ?? [mid, py < height / 2 ? py + 16 : py - 16 - h]
+      const group = element('g', { class: 'metro-flag', fill: color, 'data-stop': id })
+      group.append(
+        element('path', { d: 'M' + [px, py] + 'L' + [clamp(px, x + 8, x + w - 8), y + h / 2], stroke: color, 'stroke-width': 2 }),
+        element('circle', { cx: px, cy: py, r: Math.max(6, r + 2), stroke: 'white', 'stroke-width': 2 }),
+        element('circle', { cx: px, cy: py, r: 2.2, fill: 'white' }),
+        element('rect', { x, y, width: w, height: h, rx: 7 }),
+        element('text', { x: x + w / 2, y: y + 17 }, caption + ' · ' + name)
+      )
+      flags.append(group)
+      occupied.push({ x: x - 4, y: y - 4, w: w + 8, h: h + 8 })
+    }
+
+    for (const stop of visible) {
+      if (stop.id === from || stop.id === to) continue
+      const { px, py, name, terminal, lines } = stop
+      if (scale < 6 && priority(stop) < 30) continue
+      if (scale < 9 && priority(stop) < 2) continue
+      const badge = !changes && terminal
+      const w = size * name.length + (badge ? 23 : 0)
+      const h = size + 4
+      const gap = r + 3
+      const choices = [
+        [px + gap, py - h / 2], [px - w - gap, py - h / 2],
+        [px - w / 2, py + gap], [px - w / 2, py - h - gap],
+        [px + gap, py + gap], [px - w - gap, py - h - gap],
+        [px + gap, py - h - gap], [px - w - gap, py + gap]
+      ]
+      const margin = scale < 8 && priority(stop) > 80 ? -1.2 : r
+      const place = choices.find(([x, y]) => x >= 3 && x + w <= width - 3 &&
+        y >= 3 && y + h <= height - 3 && !clash(x - 3, y - 2, w + 6, h + 4) &&
+        !visible.some(other => other !== stop &&
+          other.px >= x - margin && other.px <= x + w + margin && other.py >= y - margin && other.py <= y + h + margin))
+      if (!place) continue
+      const [x, y] = place
+      occupied.push({ x, y, w, h })
+      const group = element('g', { 'data-stop': stop.id })
+      if (badge) {
+        const line = terminal
+        group.append(
+          element('rect', { x, y, width: 21, height: h, rx: 4, fill: byLine.get(line) }),
+          element('text', { class: 'metro-number', x: x + 10.5, y: y + h / 2 + 3.5 }, line)
+        )
+      }
+      group.append(element('text', {
+        class: 'metro-label', x: x + (badge ? 23 : 0), y: y + size + .8,
+        'font-size': size, 'font-weight': lines.length > 1 || terminal ? 650 : 500
+      }, name))
+      annotations.append(group)
+    }
+    labels.replaceChildren(annotations)
+    pins.replaceChildren(flags)
+  }
+
+  function draw() {
+    frame = 0
+    if (!scale) return
+    cx = clamp(cx, -3, 135)
+    cy = clamp(cy, 0, 97)
+    const next = clamp(.16 * scale + 2.45, 2, 7) / scale
+    if (next !== radius) {
+      radius = next
+      rails.setAttribute('stroke-width', radius * (changes ? .76 : .9))
+      paint()
+    }
+    drawing.setAttribute('transform', 'translate(' + [originX - cx * scale * aspect, originY - cy * scale] + ') scale(' + [scale * aspect, scale] + ')')
+    labelStations()
+  }
+
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(draw)
+    clearTip()
+  }
+
+  function reset() {
+    cx = center.x
+    cy = center.y
+    scale = minScale
+    schedule()
+  }
+
+  function zoom(factor, x = originX, y = originY, dx = 0, dy = 0) {
+    const next = clamp(scale * factor, minScale, Math.max(42, minScale * 6))
+    cx += ((x - originX) * (1 / scale - 1 / next) - dx / next) / aspect
+    cy += (y - originY) * (1 / scale - 1 / next) - dy / next
+    scale = next
+    schedule()
+  }
+
+  new ResizeObserver(() => {
+    width = svg.clientWidth
+    height = svg.clientHeight
+    if (!width || !height) return
+    const factor = minScale ? scale / minScale : 1
+    // 窄屏时为左上角的选站提示、右下角的缩放按钮留出空白。
+    const top = width < 590 ? 49 : 0
+    const usableHeight = height - top
+    const right = width < 590 && height < 380 ? 42 : width < 380 ? 12 : 0
+    const usableWidth = width - right
+    aspect = clamp(usableWidth / usableHeight * 105 / 147, .86, 1.23)
+    minScale = Math.min(usableWidth / 147 / aspect, usableHeight / 105)
+    originX = usableWidth / 2
+    originY = Math.max(height / 2, top + minScale * 48)
+    dots.setAttribute('transform', 'scale(' + 1 / aspect + ',1)')
+    for (const stop of stops) stop.dot.setAttribute('cx', stop.x * aspect)
+    scale = minScale * factor
+    schedule()
+  }).observe(container)
+
+  function clearTip() {
+    tip.hidden = true
+    hovered?.dot.classList.remove('is-hover')
+    hovered = null
+    svg.classList.remove('is-over')
+  }
+
+  function locate(event) {
+    const rect = svg.getBoundingClientRect()
+    return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+  }
+
+  function nearest(event, point) {
+    const target = event.target.closest('[data-stop]')
+    if (target) return byId.get(target.dataset.stop)
+    let distance = event.pointerType === 'touch' ? 15 : Math.max(8, scale * radius + 2)
+    let best
+    for (const stop of stops) {
+      const current = Math.hypot(stop.px - point.x, stop.py - point.y)
+      if (current < distance) {
+        distance = current
+        best = stop
+      }
+    }
+    return best
+  }
+
+  function showTip(event, point) {
+    const stop = nearest(event, point)
+    if (stop === hovered) return
+    clearTip()
+    if (!stop) return
+    hovered = stop
+    svg.classList.add('is-over')
+    stop.dot.classList.add('is-hover')
+    const names = stop.lines.map(id => id === '浦江' ? '浦江线' : id + '号线')
+    tip.textContent = [stop.name, names.join(' / '), description(stop)]
+      .filter(Boolean).join(' · ')
+    tip.hidden = false
+    tip.style.left = clamp(stop.px - tip.offsetWidth / 2, 4, width - tip.offsetWidth - 4) + 'px'
+    tip.style.top = (stop.py > 53 ? stop.py - tip.offsetHeight - 12 : stop.py + 14) + 'px'
+  }
+
+  svg.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return
+    const point = locate(event)
+    tap = pointers.size ? null : { point, stop: nearest(event, point) }
+    pointers.set(event.pointerId, point)
+    svg.setPointerCapture(event.pointerId)
+    svg.classList.add('is-dragging')
+    clearTip()
+  })
+
+  svg.addEventListener('pointermove', event => {
+    const point = locate(event)
+    const previous = pointers.get(event.pointerId)
+    if (!previous) {
+      if (!pointers.size && event.pointerType === 'mouse') showTip(event, point)
+      return
+    }
+    if (tap && Math.hypot(point.x - tap.point.x, point.y - tap.point.y) < 5) return
+    tap = null
+    pointers.set(event.pointerId, point)
+    const dx = point.x - previous.x
+    const dy = point.y - previous.y
+    if (pointers.size === 1) {
+      zoom(1, point.x, point.y, dx, dy)
+    } else if (pointers.size === 2) {
+      const other = [...pointers.values()].find(item => item !== point)
+      const distance = p => Math.max(1, Math.hypot(p.x - other.x, p.y - other.y))
+      zoom(distance(point) / distance(previous), (previous.x + other.x) / 2,
+        (previous.y + other.y) / 2, dx / 2, dy / 2)
+    }
+  })
+
+  function release(event) {
+    pointers.delete(event.pointerId)
+    if (!pointers.size) svg.classList.remove('is-dragging')
+    if (tap?.stop && event.type === 'pointerup') onSelect(tap.stop.id)
+    tap = null
+  }
+  svg.addEventListener('pointerup', release)
+  svg.addEventListener('pointercancel', release)
+  svg.addEventListener('pointerleave', clearTip)
+  svg.addEventListener('wheel', event => {
+    event.preventDefault()
+    const point = locate(event)
+    zoom(Math.exp(clamp(-event.deltaY * .0025, -.5, .5)), point.x, point.y)
+  }, { passive: false })
+  svg.addEventListener('keydown', event => {
+    switch (event.key) {
+      case '+': case '=': zoom(1.5); break
+      case '-': zoom(1 / 1.5); break
+      case 'Home': reset(); break
+      case 'ArrowUp': cy -= 42 / scale; break
+      case 'ArrowDown': cy += 42 / scale; break
+      case 'ArrowLeft': cx -= 42 / scale / aspect; break
+      case 'ArrowRight': cx += 42 / scale / aspect; break
+      default: return
+    }
+    event.preventDefault()
+    schedule()
+  })
+
+  return {
+    update(state) {
+      from = state.from
+      to = state.to
+      changes = state.changes
+      estimated = state.estimated
+      svg.classList.toggle('is-fares', Boolean(changes))
+      radius = null
+      schedule()
+    },
+    reset,
+    zoomIn: () => zoom(1.6),
+    zoomOut: () => zoom(1 / 1.6),
+    focus(id) {
+      const stop = byId.get(id)
+      cx = stop.x
+      cy = stop.y
+      scale = Math.max(scale, 14)
+      schedule()
+    }
+  }
+}

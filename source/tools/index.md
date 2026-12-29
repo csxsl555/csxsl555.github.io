@@ -1,0 +1,10 @@
+---
+title: Tools
+layout: tools
+description: csxsl 的在线工具
+tools:
+  - name: 上海地铁票价查询
+    path: /metro/
+    icon: /metro/metro.svg
+    description: 查询两站之间的新旧票价和涨幅，比较每月通勤费用。
+---

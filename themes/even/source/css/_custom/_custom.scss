@@ -3,6 +3,48 @@
 // ==============================
 // You can override the variables in _variables.scss to customize the style
 
+.tools {
+  margin: 2em auto 3em;
+  text-align: center;
+
+  h1 {
+    display: inline-block;
+    margin: 0 0 1em;
+    font-size: $categories-title-size;
+    color: $theme-color;
+    font-weight: normal;
+    border-bottom: $categories-title-border-bottom;
+  }
+
+  .tool-link {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    max-width: 560px;
+    margin: 0 auto 1em;
+    padding: 18px;
+    text-align: left;
+    border: 1px solid $light-gray;
+    border-radius: 10px;
+    transition: border-color .2s;
+
+    h2 { margin: 0; font-weight: 500; font-size: 18px; }
+    p { margin: 4px 0 0; color: #637280; font-size: 14px; }
+    img, svg { flex: none; }
+    svg { margin-left: auto; color: $theme-color; }
+    &:hover, &:focus-visible { color: $theme-color; border-color: $theme-color; }
+  }
+
+  @media (max-width: 480px) {
+    .tool-link {
+      gap: 10px;
+      padding: 14px;
+      h2 { font-size: 16px; }
+      img { width: 36px; }
+    }
+  }
+}
+
 .post-content .katex-display {
   margin: .85em 0;
   padding: .4em 0;
