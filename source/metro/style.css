@@ -96,11 +96,31 @@ h2 .icon { color: var(--accent); width: 22px; height: 22px; stroke-width: 2 }
   padding: 8px 3px; font-size: 13px; color: #475a74; border: 1px solid var(--border); border-radius: 9px;
 }
 #routes b { font-size: 15px; line-height: 1.2 }
+#routes small { font-size: 12px; flex-basis: 100%; line-height: 1.2 }
 #routes button:hover { background: #f3f8fc }
 #routes [aria-pressed=true] { color: #006873; border-color: #008b95; background: #ecf9fa }
 #routes [data-via=metro][aria-pressed=true] { color: var(--accent); border-color: var(--accent); background: var(--pale) }
-#routes:has(:nth-child(3)) button { flex-direction: column; gap: 2px }
 #breakdown { font-size: 13px; color: #42516a; text-align: center; margin-top: 11px; text-wrap: balance }
+#duration {
+  display: grid; gap: 9px; width: 100%; margin-top: 14px; padding-top: 13px;
+  border-top: 1px solid var(--border); text-align: left;
+}
+.duration-head, .time-parts, .leg-title { display: flex; align-items: center; gap: 7px }
+.duration-head { font-size: 13px; color: var(--accent) }
+.duration-head strong { color: var(--ink); font-size: 16px; margin-right: auto }
+.duration-head .icon:last-child { width: 15px; transform: rotate(-90deg); margin-left: -5px }
+#duration:hover .duration-head strong { color: var(--accent) }
+.time-parts { font-size: 12px; color: var(--muted); justify-content: space-between; gap: 4px }
+.time-parts b { font-weight: 600; color: var(--ink); white-space: nowrap }
+#legs { padding: 0; margin: 16px 0 20px; list-style: none }
+#legs li { position: relative }
+.leg-title { padding: 3px 0; flex-wrap: wrap }
+.leg-title > span:last-child, .leg-time { font-size: 13px; color: var(--muted) }
+.leg-stops, .leg-time { border-left: 3px solid var(--line-color); margin-left: 9px; padding: 5px 0 0 17px }
+.leg-time { padding-bottom: 5px }
+.transfer-walk { margin: 10px 0; padding: 7px 14px; font-size: 13px; color: #365b9b; background: var(--pale); border-radius: 7px }
+#reference-time { font-weight: 600; margin-bottom: 0 }
+#timing-note { font-size: 13px; margin-top: 5px }
 .ticket {
   grid-column: 1; border: 0; display: flex; flex-direction: column; color: white; overflow: hidden;
   background: linear-gradient(114deg, #214ecf 6%, #285ee5 58%, #3882f5);
@@ -166,6 +186,18 @@ body:has(dialog[open]), body:has(.expanded) { overflow: hidden }
 .commute { padding: 21px var(--pad) 24px; margin-top: var(--gap) }
 #trip-count { color: var(--muted); font-size: 13px }
 .commute-grid { display: grid; grid-template-columns: 36% 1fr; margin-top: 22px }
+.commute-grid.card-only { display: block }
+.card-only .month { padding: 0; border: 0 }
+@media (min-width: 731px) {
+  .card-only .month {
+    display: grid; grid-template-columns: 35% 31% 1fr; grid-template-rows: auto auto auto;
+    align-items: center; column-gap: 4%;
+  }
+  .card-only .month > :is(label, input, .ticks) { grid-column: 1 }
+  .card-only .monthly-prices { grid-column: 2; grid-row: 1 / 4; margin: 0 }
+  .card-only #monthly-change { grid-column: 3; grid-row: 1 / 3 }
+  .card-only #before-discounts { grid-column: 3; grid-row: 3 }
+}
 .month { padding-right: 12%; border-right: 1px solid var(--border) }
 .month label, .compare h3, .ticks { display: flex; align-items: baseline; justify-content: space-between; font-weight: 500 }
 .month label span { color: var(--accent); font-size: 14px; font-weight: 600 }
@@ -346,6 +378,8 @@ th, td { border-bottom: 1px solid #e9edf5; padding: 7px 4px }
   .result .badges { max-width: 62px }
   #airport .icon, #share .icon { display: none }
   .result .fare b { display: block; margin: 0 }
+  .time-parts { font-size: 11px }
+  .time-parts b { display: block; font-size: 13px }
 }
 @media (max-height: 540px) {
   #filters { display: flex; overflow-x: auto; margin-block: 5px }

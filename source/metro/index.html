@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f4f6fa">
-  <meta name="description" content="查询上海地铁和市域机场线在 2026 年 12 月调价前后的单程票价，在地图上查看涨价金额，比较每月通勤的付费方式。">
+  <meta name="description" content="查询上海地铁和市域机场线调价前后的单程票价，估算乘车、候车和换乘步行时间，比较每月通勤费用。">
   <title>上海地铁票价查询 · csxsl's blog</title>
   <link rel="icon" type="image/svg+xml" href="./metro.svg">
-  <link rel="stylesheet" href="./style.css?v=2">
+  <link rel="stylesheet" href="./style.css?v=4">
   <link rel="stylesheet" href="./map.css">
-  <script type="module" src="./app.js?v=3"></script>
+  <script type="module" src="./app.js?v=4"></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -20,6 +20,7 @@
     <symbol id="plane" viewBox="0 0 24 24"><path d="m3 14 7-3-5-7 2-1 8 6 4-2c3-1 4 2 1 4L6 17l-4-5 1-1 3 2M3 21h18"/></symbol>
     <symbol id="swap" viewBox="0 0 24 24"><path d="M8 19V4L4 8m12-3v15l4-4"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
     <symbol id="fold" viewBox="0 0 24 24"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3Zm6-3v15m8-12v15"/></symbol>
     <symbol id="expand" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
     <symbol id="reduce" viewBox="0 0 24 24"><path d="M4 9h5V4m11 5h-5V4m0 16v-5h5m-11 5v-5H4"/></symbol>
@@ -68,6 +69,18 @@
           </div>
           <div id="routes" role="group" aria-label="选择乘车路线" hidden></div>
           <p id="breakdown" hidden></p>
+          <button id="duration" type="button" aria-haspopup="dialog">
+            <span class="duration-head">
+              <svg class="icon"><use href="#clock"/></svg>
+              <strong id="total-time"></strong>
+              <span>行程详情</span><svg class="icon"><use href="#down"/></svg>
+            </span>
+            <span class="time-parts">
+              <span>乘车 <b id="ride-time"></b></span>
+              <span>换乘步行 <b id="walk-time"></b></span>
+              <span>候车 <b id="wait-time"></b></span>
+            </span>
+          </button>
         </section>
         <section class="ticket" aria-label="单程票价对比" aria-live="polite">
           <div class="ticket-top">
@@ -129,7 +142,7 @@
             <p id="monthly-change"></p>
             <p id="before-discounts"></p>
           </div>
-          <div class="compare">
+          <div class="compare" id="payment-options">
             <h3>付费方式对比 <span>每月费用</span></h3>
             <div id="options"></div>
           </div>
@@ -143,6 +156,18 @@
       </footer>
     </div>
   </main>
+  <dialog id="itinerary" aria-labelledby="itinerary-title">
+    <div class="dialog-head">
+      <h2 id="itinerary-title">行程详情</h2>
+      <button type="button" class="icon-button dismiss" aria-label="关闭行程详情"><svg class="icon"><use href="#close"/></svg></button>
+    </div>
+    <article>
+      <h3 id="itinerary-total"></h3>
+      <ol id="legs"></ol>
+      <p id="reference-time"></p>
+      <p id="timing-note"></p>
+    </article>
+  </dialog>
   <dialog id="picker" aria-labelledby="picker-title">
     <div class="dialog-head">
       <h2 id="picker-title"></h2>
@@ -172,8 +197,11 @@
       <p>原标准超过 6 公里后每 10 公里增加 1 元，新标准超过 50 公里后每 15 公里增加 1 元。每档包含里程上限。</p>
       <h3>市域机场线</h3>
       <p>市域机场线此次未调价。单独乘坐时，起乘价为 4 元，每公里 0.45 元，全程 26 元。票价按元计算，尾数超过 0.5 元时进位。</p>
-      <p>在中春路或景洪路站内换乘，机场线按里程计费，免收起乘价，再加上普通地铁票价。两座机场的航站楼站需要出站换乘，两次乘车分别查询和计费。</p>
-      <p>起点或终点在机场线上时，可查看机场线直达或站内换乘的费用。多条路线可选时，点击路线切换票价和通勤费用。实际扣费以车站系统判定的乘车路径为准。</p>
+      <p>在中春路或景洪路站内换乘，市域段免收起乘价。合乘优先采用对应方向的站间总票价。两座机场的航站楼站需要出站换乘，两次乘车分别查询和计费。</p>
+      <p>起点或终点在机场线上时，可查看直达及站内换乘方案。普通和快速路径可能有不同票价，刷卡或扫码时系统会按进出站时间判定路径。实际扣费以车站系统为准。</p>
+      <h3>时间估算</h3>
+      <p>从起点站台候车算起，到终点下车为止。乘车时间按各站列车时刻估算。每次上车前，候车按平峰发车间隔的一半计算。换乘步行按各站通道估算，支线之间再次上车按步行 1 分钟估算。安检、进出站、列车延误和客流管控均未计入。</p>
+      <p>普通地铁按预计用时选择线路，合乘按查询记录中的换乘站连接机场线。点击“行程详情”可查看每一段的时间。查询记录中的参考用时单独列出。</p>
       <h3>通勤费用</h3>
       <p id="discount-info"></p>
       <p id="pass-info"></p>

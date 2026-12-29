@@ -92,6 +92,23 @@ test('徐家汇经中春路至虹桥 2 号航站楼，市域段按 2 元另付',
   assert.equal(result.best.rides, 0)
 })
 
+test('紫竹高新区经景洪路至虹桥 2 号航站楼，只有合乘总价时按交通卡计算月费', () => {
+  const result = calculateCommute(null, 10, 22, null)
+  assert.equal(result.trips, 44)
+  assert.equal(result.currentCost, 405)
+  assert.equal(result.oldCost, null)
+  assert.equal(result.change, null)
+  assert.equal(result.bestChange, null)
+  assert.equal(result.options.length, 1)
+  assert.equal(result.best, result.options[0])
+  assert.equal(result.best.label, '按次付费')
+  assert.equal(result.best.extraTrips, 44)
+  assert.equal(result.best.extraCost, 405)
+  assert.equal(result.best.supplement, 0)
+  assert.equal(result.best.total, 405)
+  assert.equal(result.savings, 0)
+})
+
 test('上海松江站经中春路至浦东机场，两种计次票分别扣次，补扣票款不计满额优惠', () => {
   const result = calculateCommute(29, 32, 22, 24)
   assert.deepEqual(result.options.map(plan => plan.total), [1276.8, 1266, 1116.8, 978])

@@ -18,7 +18,6 @@ function cheapest(options) {
 }
 
 function passLabel(metroRides, airportPasses, airportFare) {
-  if (!metroRides && !airportPasses) return '按次付费'
   const metro = (airportFare ? '地铁 ' : '') + metroRides + ' 次票'
   if (!airportPasses) return metro
   const airport = '市域 20 次票' + (airportPasses > 1 ? ' × ' + airportPasses : '')
@@ -26,8 +25,28 @@ function passLabel(metroRides, airportPasses, airportFare) {
 }
 
 function comparePlans(trips, fare, airportFare) {
-  const metroFare = fare - airportFare
   const fullPriceTrips = Math.ceil(90 / fare)
+  const cardCost = cardCostInJiao(fare, trips, fullPriceTrips) / 10
+  const card = {
+    ...noPass,
+    label: '按次付费',
+    metroRides: 0,
+    airportPasses: 0,
+    extraTrips: trips,
+    extraCost: cardCost,
+    supplement: 0,
+    detail: '',
+    unused: 0,
+    total: cardCost,
+  }
+  // 合乘只有全程票价时，无法确定各类计次票的抵扣金额。
+  if (airportFare === null) return [card]
+
+  const metroFare = fare - airportFare
+  if (!Number.isInteger(airportFare) || airportFare < 0 ||
+      (metroFare === 0 ? airportFare < 4 : metroFare < 3)) {
+    throw new RangeError('市域机场线的区间票价与单程票价不符')
+  }
   // 市域票每次最低 3 元，合乘时市域段不足 4 元直接按原价支付。
   const airportPrice = 20 * Math.max(30, 7 * airportFare) / 10
   const airportCounts = Array.from(
@@ -58,7 +77,6 @@ function comparePlans(trips, fare, airportFare) {
     }
   }
 
-  const card = quote(noPass, 0)
   const airportOnly = airportCounts.map(count => quote(noPass, count))
   if (!metroFare) return [card, ...airportOnly]
   const metroOnly = metroPasses.map(pass => quote(pass, 0))
@@ -75,12 +93,6 @@ export function calculateCommute(oldFare, currentFare, days, airportFare = 0) {
       (oldFare !== null && (!Number.isInteger(oldFare) || oldFare < 3))) {
     throw new RangeError('单程票价须为至少 3 元的整数')
   }
-  const metroFare = currentFare - airportFare
-  if (!Number.isInteger(airportFare) || airportFare < 0 ||
-      (metroFare === 0 ? airportFare < 4 : metroFare < 3)) {
-    throw new RangeError('市域机场线的区间票价与单程票价不符')
-  }
-
   const trips = 2 * days
   // 旧优惠从满 70 元的当次开始，新优惠按满 90 元后的下一次计算。
   const oldJiao = oldFare === null

@@ -7,7 +7,7 @@ import { positions } from '../../source/metro/layout.js'
 
 const index = (name, line) => stations.findIndex(s => s.name === name && s.lines.includes(line))
 const id = (name, line) => stations[index(name, line)].id
-const airport = (a, b) => fares.airport[[a, b].sort().join('-')]
+const airport = (a, b) => fares.airport[`${a}-${b}`]
 
 test('线路、车站名称、拼音与示意图位置齐全', () => {
   assert.equal(lines.length, 20)
@@ -55,8 +55,8 @@ test('正反方向的票价及估算标志相同，页面说明与两期记录�
       else recorded++
     }
   }
-  assert.equal(recorded, 84366)
-  assert.equal(estimated, 1539)
+  assert.equal(recorded, 84367)
+  assert.equal(estimated, 1538)
 })
 
 test('核对典型行程与同名独立车站', () => {
@@ -64,6 +64,10 @@ test('核对典型行程与同名独立车站', () => {
   assert.deepEqual(prices(index('虹桥火车站', '2'), index('南京东路', '2')), [5, 7, false, false])
   assert.deepEqual(prices(index('人民广场', '1'), index('陆家嘴', '2')), [3, 3, false, false])
   assert.deepEqual(prices(index('国家会展中心', '2'), index('国家会展中心', '17')), [3, 4, true, true])
+  const deping = index('德平路', '6')
+  const xiepu = index('歇浦路', '14')
+  assert.equal(fares.current[deping][xiepu], 3)
+  assert.equal(fares.currentEstimated[deping][xiepu], false)
   assert.notEqual(index('浦东南路', '2'), index('浦东南路', '14'))
 })
 
@@ -78,7 +82,7 @@ test('市域机场线的 21 段直达票价保持不变，两座机场之间还�
     for (let j = i + 1; j < stops.length; j++) {
       const direct = airport(stops[i], stops[j])[0]
       const amount = prices[i][j - i - 1]
-      assert.deepEqual([direct.from, direct.to], [stops[i], stops[j]].sort())
+      assert.deepEqual([direct.from, direct.to], [stops[i], stops[j]])
       assert.deepEqual([direct.old, direct.current, direct.amount], [amount, amount, amount])
       assert.ok(!direct.oldEstimated && !direct.currentEstimated)
     }
@@ -95,20 +99,70 @@ test('站内换乘时按机场线区间金额收费，双路径保留各自的�
   const [xujiahui] = airport(id('徐家汇', '9'), hongqiao)
   assert.deepEqual([xujiahui.from, xujiahui.to, xujiahui.amount], [zhongchun, hongqiao, 2])
   assert.deepEqual([xujiahui.old, xujiahui.current], [6, 7])
+  assert.ok(!xujiahui.oldEstimated && !xujiahui.currentEstimated)
   const qibao = airport(id('七宝', '9'), id('三林南', '机场'))
-  assert.deepEqual(qibao.map(r => [r.from, r.amount, r.current]), [[jinghong, 2, 8], [zhongchun, 9, 12]])
+  assert.deepEqual(qibao.map(r => [r.from, r.amount, r.current, r.old, r.oldEstimated]), [
+    [zhongchun, 9, 12, 12, true], [jinghong, 2, 8, 6, false]
+  ])
+  assert.equal(qibao[0].minutes, 33)
+  assert.equal(qibao[1].minutes, undefined)
 })
 
-test('市域机场线换乘的总价与普通地铁、市域两段的费用相符', () => {
+test('紫竹高新区与虹桥机场按查询系统的总价计费，往返用时独立', () => {
+  const zizhu = id('紫竹高新区', '15')
+  const hongqiao = id('虹桥2号航站楼', '机场')
+  const jinghong = id('景洪路', '机场')
+  for (const [start, end, from, to, minutes] of [
+    [zizhu, hongqiao, jinghong, hongqiao, 60], [hongqiao, zizhu, hongqiao, jinghong, 59]
+  ]) {
+    assert.deepEqual(airport(start, end), [{
+      from, to, minutes, amount: null, old: 8, current: 10, oldEstimated: true, currentEstimated: false
+    }])
+  }
+  const [viaJinghong] = airport(zizhu, id('中春路', '机场'))
+  assert.deepEqual([viaJinghong.from, viaJinghong.current, viaJinghong.minutes], [jinghong, 8, 55])
+})
+
+test('延安西路和三林南之间按查询方向读取换乘站', () => {
+  const yanan = id('延安西路', '3')
+  const sanlin = id('三林南', '机场')
+  const [outbound] = airport(yanan, sanlin)
+  const [inbound] = airport(sanlin, yanan)
+  assert.deepEqual([outbound.from, outbound.current, outbound.minutes, outbound.amount], [id('中春路', '机场'), 8, 60, null])
+  assert.deepEqual([inbound.to, inbound.current, inbound.minutes, inbound.amount], [id('景洪路', '机场'), 8, 61, 2])
+})
+
+test('机场线各方向行程覆盖完整，能够确认市域段金额的方案与总价相符', () => {
   const indices = new Map(stations.map((s, i) => [s.id, i]))
   const transfers = new Set([id('景洪路', '机场'), id('中春路', '机场')])
   const entries = Object.entries(fares.airport)
-  assert.equal(entries.length, 2076)
+  const routes = entries.flatMap(([, variants]) => variants)
+  assert.equal(entries.length, 4188)
+  assert.equal(routes.length, 4254)
+  assert.equal(routes.filter(r => r.minutes).length, 4168)
+  assert.equal(routes.filter(r => r.currentEstimated).length, 20)
+  assert.equal(routes.filter(r => r.oldEstimated).length, 1726)
+  assert.equal(routes.filter(r => r.amount === null).length, 2054)
+  const hongqiao = id('虹桥2号航站楼', '机场')
+  const jinghong = id('景洪路', '机场')
+  const metroToHongqiao = entries.filter(([key, [route]]) =>
+    key.endsWith('-' + hongqiao) && route.minutes && key !== route.from + '-' + route.to)
+  assert.equal(metroToHongqiao.length, 409)
+  assert.equal(metroToHongqiao.filter(([, [route]]) => route.from === jinghong).length, 61)
   for (const [key, variants] of entries) {
     const [a, b] = key.split('-')
-    assert.ok(a < b)
+    assert.notEqual(a, b)
+    assert.deepEqual(variants.map(r => r.current), airport(b, a).map(r => r.current))
+    assert.equal(new Set(variants.map(r => r.current)).size, variants.length)
     for (const route of variants) {
       const { from, to } = route
+      assert.equal(typeof route.oldEstimated, 'boolean')
+      assert.equal(typeof route.currentEstimated, 'boolean')
+      assert.ok(Number.isInteger(route.old) && Number.isInteger(route.current))
+      if (route.minutes !== undefined) {
+        assert.ok(Number.isInteger(route.minutes) && route.minutes > 0)
+        assert.equal(route.currentEstimated, false)
+      }
       assert.ok(stations[indices.get(from)].lines.includes('机场'))
       assert.ok(stations[indices.get(to)].lines.includes('机场'))
       if (from === a && to === b) continue
@@ -117,10 +171,11 @@ test('市域机场线换乘的总价与普通地铁、市域两段的费用相�
       assert.ok((from === a) !== (to === b))
       const i = indices.get(from === a ? b : a)
       const j = indices.get(via)
-      for (const key of ['old', 'current']) {
-        assert.equal(route[key], fares[key][i][j] + route.amount)
-        assert.equal(typeof route[key + 'Estimated'], 'boolean')
-        if (fares[key + 'Estimated'][i][j]) assert.ok(route[key + 'Estimated'])
+      if (route.amount === null) {
+        assert.ok(route.minutes)
+      } else {
+        assert.ok(Number.isInteger(route.amount) && route.amount > 0)
+        for (const key of ['old', 'current']) assert.equal(route[key], fares[key][i][j] + route.amount)
       }
     }
   }

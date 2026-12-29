@@ -24,8 +24,8 @@ export function createRoutes(stations, fares) {
       }))
     }
 
-    // 票价表按车站编号从小到大保存一份，换乘站在往返两个方向保持一致。
-    const airport = fares.airport[[from, to].sort().join('-')] ?? []
+    // 相同两站在往返方向可能有不同的换乘站和预计时间。
+    const airport = fares.airport[from + '-' + to] ?? []
     for (const fare of airport) {
       const transfer = [fare.from, fare.to].find(id => id !== from && id !== to)
       options.push(compare({ ...fare, via: transfer ?? 'airport' }))
@@ -35,8 +35,10 @@ export function createRoutes(stations, fares) {
 }
 
 export function selectRoute(options, via) {
-  if (via === 'airport') return options.find(route => route.amount) ?? options[0]
-  return options.find(route => route.via === via) ?? options[0]
+  const exact = options.find(route => route.via === via)
+  if (exact) return exact
+  if (via && via !== 'metro') return options.find(route => route.via !== 'metro') ?? options[0]
+  return options[0]
 }
 
 export function tripLink(page, trip, days, via) {
