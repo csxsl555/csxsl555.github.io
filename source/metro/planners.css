@@ -1,0 +1,206 @@
+.night { --accent: #4845b2; --pale: #eeefff }
+.meeting { --accent: #006f68; --pale: #e5f6f2 }
+.edition { color: var(--accent) }
+.planner-grid {
+  display: grid; gap: var(--gap); grid-template-columns: clamp(364px, 33%, 424px) minmax(0, 1fr);
+  grid-template-areas: "inputs map" "answer map" "details details"; grid-template-rows: auto minmax(218px, 1fr) auto;
+}
+.planner-grid > * { min-width: 0 }
+.planner-grid .journey { grid-area: inputs }
+.planner-grid .ticket { grid-area: answer }
+.planner-grid .map-panel { grid-area: map }
+.planner-grid > .details, .comparison { grid-area: details }
+.details { min-width: 0; padding: 19px var(--pad) 23px }
+.details a { font-size: 14px }
+.details .section-head { margin-bottom: 13px }
+.journey .stop:hover { background: var(--pale); border-color: var(--accent) }
+.journey .stop { background: #f8fafd }
+.modes { margin-top: 16px; padding: 4px; gap: 3px }
+.modes button { flex: 1; padding-inline: 2px; min-height: 34px }
+.modes button:hover:not([aria-pressed=true]) { color: var(--accent) }
+.ticket-top { padding: 20px var(--pad) 17px; display: flex; flex-direction: column; justify-content: center }
+.ticket-top strong { display: block; line-height: 1.22; margin: 5px 0 }
+.ticket-values { padding-block: 16px; background: #09204a21 }
+.ticket-values dd { font-size: 20px }
+.ticket-values dt { color: #f2f9ff }
+.ticket-values dd small { font-size: 13px }
+.links, footer div { display: flex; gap: 18px }
+.result:disabled { opacity: .65 }
+.number {
+  display: inline-grid; place-items: center; width: 24px; height: 24px;
+  border-radius: 50%; font: 650 13px/1 "Segoe UI", sans-serif; flex: none;
+}
+
+/* 末班车 */
+.night .stop { min-height: 74px; padding-block: 10px }
+.settings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 15px }
+.settings label { display: grid; color: var(--muted); font-size: 13px; gap: 5px }
+.settings select {
+  background: white; color: var(--ink); border: 1px solid #d5deeb; font: inherit; font-size: 14px;
+  width: 100%; border-radius: 8px; padding: 0 8px; height: 38px; cursor: pointer;
+}
+.night .ticket { background: linear-gradient(125deg, #1c245a, #35348a 57%, #6055c6) }
+.night .ticket-top { background-size: auto min(88%, 35cqi); background-position: right -36px bottom }
+#timetable { margin-left: auto; color: var(--accent); background: var(--pale); padding-inline: 9px; margin-right: 0 }
+#timetable:hover { background: #e2e3ff }
+#board article > p { font-size: 13px }
+#departures .train { border-block-start: 1px solid var(--border); padding: 13px 0 }
+#departures strong { color: var(--accent); margin-left: auto; white-space: nowrap }
+.moon { width: 21%; position: absolute; right: 5%; top: 9% }
+#departure { font: 650 clamp(30px, 14cqi, 61px)/1.05 "Segoe UI", "Microsoft YaHei", sans-serif; letter-spacing: -.035em }
+#departure.tomorrow { font-size: min(10.5cqi, 46px); margin-block: 9px }
+#departure, #boarding, .ticket h2, #choice, #choice-lines { position: relative }
+.ticket:has(#statistics[hidden]) #departure { font-size: 27px; margin: 12px 0 }
+#boarding { font-size: 14px; text-shadow: 0 1px 3px #242364 }
+#arrival { font-size: min(5.3cqi, 20px); line-height: 26px }
+#map-caption { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap }
+#schedule { margin: 0; padding: 0; list-style: none }
+.ride { display: grid; grid-template-columns: 40% 1fr; align-items: center; gap: 30px; padding-block: 11px }
+.train, .transfer, .interval { display: flex; align-items: center; gap: 9px }
+.train { flex-wrap: wrap }
+.train > span:not(.badges), .interval div span { font-size: 14px; color: #4d5c76 }
+.train small { border-radius: 5px; background: var(--pale); padding: 3px 7px; color: var(--accent); font-weight: 600 }
+.train .estimate { color: #895400; background: #fff1cb }
+.interval { justify-content: space-between; gap: 14px }
+.interval div { display: grid; gap: 1px; flex: 1; min-width: 0; text-wrap: balance }
+.interval div:last-child { text-align: right }
+.interval strong { font-size: 20px }
+.travel {
+  flex: 1.2; min-width: max-content; text-align: center; border-bottom: 3px solid var(--rail);
+  position: relative; padding: 0 6px 6px; margin-bottom: 17px; color: var(--muted); font-size: 13px;
+}
+.travel::before, .travel::after {
+  content: ""; width: 7px; height: 7px; border: 3px solid var(--rail); border-radius: 50%; position: absolute;
+  background: white; bottom: -8px; left: 0;
+}
+.travel::after { left: auto; right: 0 }
+.transfer { background: var(--pale); color: #373882; font-size: 14px; padding: 10px 15px; border-radius: 8px; margin-block: 7px; gap: 5px 24px; flex-wrap: wrap }
+#advice, #exit-note { padding-top: 12px; border-top: 1px solid var(--border); margin-top: 9px; font-size: 13px; color: var(--muted) }
+
+/* 会面地点 */
+.meeting .ticket { background: linear-gradient(110deg, #00585d, #007a70 55%, #169679) }
+.meeting .ticket-top { background: none }
+.meeting-art { position: absolute; right: 0; bottom: 0; width: 39% }
+#choice { font-size: min(9cqi, 38px); text-wrap: balance; max-width: 76%; margin-block: 9px }
+#choice.long { font-size: min(6.3cqi, 25px) }
+#choice-lines .badges { max-width: none }
+#choice-lines .badge { box-shadow: inset 0 0 0 1px #fff6 }
+.meeting .map-picker { padding: 9px 12px }
+#origins { display: grid; gap: 8px; margin-top: 14px }
+.origin { display: flex; gap: 4px; align-items: center }
+.origin .stop { min-height: 50px; gap: 9px; padding: 8px 12px }
+.origin .icon-button { color: #69758b; margin-right: -6px }
+.origin-name { margin-right: auto; font-size: 16px; font-weight: 600; text-wrap: balance }
+.origin .number, .person .number { color: #fff; background: #2255d8 }
+#add {
+  margin-top: 9px; width: 100%; border: 1px dashed #8bbfb8; border-radius: 9px; color: var(--accent);
+  display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px; font-size: 14px;
+}
+#add:hover { background: var(--pale) }
+#add .icon { height: 17px; width: 17px }
+#count { font-size: 12px; margin-left: 4px }
+#sort-description { margin-top: 8px; color: var(--muted); font-size: 13px }
+.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; cursor: pointer }
+.check input { width: 17px; height: 17px; accent-color: var(--accent); margin: 0; cursor: pointer }
+.comparison { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: var(--gap); align-items: start }
+.rank-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 18%); align-items: center; gap: 4px;
+  text-align: right; width: 100%; font-size: 14px; padding: 10px 12px; border-radius: 9px; min-height: 48px;
+}
+.rank-row > span:first-child { display: flex; align-items: center; gap: 9px; text-align: left }
+.rank-row .number { background: #eff3f8; color: #586b84; font-size: 12px }
+.rank-row:hover { background: #f4f8fa }
+.rank-row[aria-pressed=true] { color: #006659; background: var(--pale) }
+.rank-row[aria-pressed=true] .number { background: var(--accent); color: #fff }
+.column-labels { font-size: 13px; color: var(--muted); min-height: 34px; padding-block: 5px }
+#spread { color: var(--accent); font-size: 13px; flex-shrink: 0 }
+#trips .person + .person { border-top: 1px solid #e7ebf3 }
+.person-title {
+  display: grid; align-items: center; gap: 10px; font-size: 14px; list-style: none; text-align: right;
+  grid-template-columns: 24px minmax(0, 1.15fr) minmax(0, 1fr) 85px 55px 18px; padding: 12px 0;
+}
+summary.person-title { cursor: pointer }
+.person-title::-webkit-details-marker { display: none }
+.person-title > span:nth-child(2) { text-align: left }
+.person-title small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px }
+.person-title .track { height: 9px; background: #edf2f5; border-radius: 8px }
+.person-title .track i { background: #1a9b86 }
+.person-title .icon { color: var(--muted); width: 16px }
+.person[open] .icon { transform: rotate(180deg) }
+summary:hover, .person[open] .person-title { color: var(--accent) }
+.person-body { padding: 0 16px 14px; background: #f6f9fa; border-radius: 10px; font-size: 14px; margin-bottom: 10px }
+.person-body p { padding: 12px 0 5px; font-size: 13px; color: var(--muted) }
+.links { margin-top: 12px }
+#exit-note { color: #845308 }
+
+@media (max-width: 1050px) {
+  .person-title { gap: 6px; grid-template-columns: 24px 1.6fr 1fr 78px 50px 16px }
+  .rank-row { padding-inline: 6px; grid-template-columns: minmax(0, 1fr) repeat(3, 60px) }
+}
+@media (max-width: 930px) {
+  .planner-grid { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto auto; grid-template-areas: "inputs answer" "map map" "details details" }
+  .ticket-top { padding-bottom: 30px }
+  .meeting-art { width: 39% }
+  .night .ticket-top { background-size: auto 44cqi; background-position: right -58px bottom }
+  .comparison { grid-template-columns: 1fr 1fr }
+  .person-title { grid-template-columns: 24px 1fr 78px 50px 16px }
+  .person-title .track { display: none }
+  .rank-row { grid-template-columns: minmax(0, 1fr) repeat(3, 54px); font-size: 13px }
+  .column-labels { font-size: 12px }
+  .ride { grid-template-columns: 35% 1fr; gap: 12px }
+}
+@media (max-width: 730px) {
+  .planner-grid {
+    grid-template-columns: minmax(0, 1fr); grid-template-areas: "inputs" "answer" "details" "map"; grid-template-rows: auto;
+  }
+  .comparison { grid-template-columns: minmax(0, 1fr) }
+  .details { padding-block: 13px 15px }
+  .details .section-head { margin-bottom: 6px }
+  .ticket-top { min-height: 0; padding: 15px var(--pad); justify-content: center }
+  .ticket-values { padding-block: 12px }
+  .ticket-values dd { font-size: 18px }
+  #arrival { font-size: min(5cqi, 18px); line-height: 23px }
+  #departure { font-size: min(13cqi, 52px) }
+  .modes { margin-top: 12px }
+  .modes button { min-height: 32px }
+  .night .stop { min-height: 60px; padding-block: 6px }
+  .night .ticket-top { background-size: auto min(88%, 35cqi); background-position: right -36px bottom }
+  .settings { margin-top: 11px }
+  .ride { display: block; padding-block: 9px }
+  .train { font-size: 14px; gap: 6px }
+  .interval { gap: 6px; margin-top: 8px }
+  .interval strong { font-size: 16px }
+  .interval div span, .travel, .train > span:not(.badges) { font-size: 12px }
+  .transfer { font-size: 13px; padding: 9px 12px; gap: 4px 13px }
+  .transfer b { width: 100% }
+  .meeting-art { width: 36%; max-height: 100% }
+  .origin .stop { min-height: 46px; padding: 6px 9px; gap: 7px }
+  .origin-name { font-size: 15px }
+  #origins { margin-top: 9px; gap: 6px }
+  #choice { font-size: min(8cqi, 31px); margin-block: 6px }
+  .person-title { grid-template-columns: 24px minmax(90px, 1fr) 1fr 74px 45px 16px; font-size: 13px }
+  .person-title .track { display: block }
+  .rank-row { min-height: 41px; padding-block: 7px }
+  .rank-row > span:first-child { gap: 6px }
+  #spread { font-size: 12px }
+  #legend { justify-content: flex-start; gap: 6px 12px }
+  .planner-grid .map-panel:not(.expanded) { min-height: 455px }
+}
+@media (max-width: 425px) {
+  .person-title { grid-template-columns: 22px 1fr 72px 45px 16px }
+  .person-title .track { display: none }
+  .rank-row { grid-template-columns: minmax(0, 1fr) repeat(3, 49px); padding-inline: 4px }
+  .rank-row .number { width: 20px; height: 20px; font-size: 11px }
+  .origin .badges { max-width: 72px }
+  .settings select { font-size: 13px; padding-inline: 4px }
+  #map-caption { gap: 3px }
+  .night .stop-text { display: grid; gap: 0 }
+}
+@media (max-width: 355px) {
+  .topbar img { display: none }
+  .night .stop .badges { max-width: 68px }
+  .travel { padding-inline: 0; font-size: 11px; flex: 1 }
+  .rank-row { grid-template-columns: minmax(0, 1fr) 48px 48px 42px; font-size: 12px }
+  .rank-row .number { display: none }
+  .person-title { gap: 4px; font-size: 12px; grid-template-columns: 22px 1fr 65px 43px 15px }
+}

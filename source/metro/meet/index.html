@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#006a69">
+  <meta name="description" content="填写 2 至 8 人的上海地铁出发站，推荐适合大家见面的车站，比较每个人的乘车时间、换乘次数和票价。">
+  <title>多人见面地点推荐 · csxsl's blog</title>
+  <link rel="icon" type="image/svg+xml" href="../meet.svg">
+  <link rel="stylesheet" href="../style.css?v=4">
+  <link rel="stylesheet" href="../map.css?v=5">
+  <link rel="stylesheet" href="../planners.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body class="meeting">
+  <header class="masthead">
+    <div class="wrap topbar">
+      <img src="../meet.svg" width="38" height="38" alt="">
+      <h1>多人见面地点推荐</h1>
+      <span class="edition">上海地铁 · 2 至 8 人</span>
+      <nav>
+        <button id="rules-button"><svg class="icon"><use href="../planner-icons.svg#info"/></svg>推荐说明</button>
+        <a href="/tools/"><svg class="icon"><use href="../planner-icons.svg#back"/></svg>返回工具页</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>请启用 JavaScript 查询见面地点。</noscript>
+    <p id="loading" role="status">正在读取上海地铁线路与票价…</p>
+    <div id="workspace" hidden>
+      <div class="planner-grid">
+        <section class="panel journey">
+          <div class="section-head">
+            <h2><svg class="icon"><use href="../planner-icons.svg#people"/></svg>大家从哪里出发</h2>
+            <button class="text-button" id="share"><svg class="icon"><use href="../planner-icons.svg#share"/></svg>复制链接</button>
+          </div>
+          <div id="origins"></div>
+          <button id="add" aria-haspopup="dialog"><svg class="icon"><use href="../planner-icons.svg#plus"/></svg>添加出发站<span id="count"></span></button>
+          <div class="switcher modes" id="sort" role="group" aria-label="推荐排序方式">
+            <button data-value="balanced">时间均衡</button>
+            <button data-value="average">平均最短</button>
+            <button data-value="max">最早到齐</button>
+          </div>
+          <p id="sort-description"></p>
+          <label class="check"><input type="checkbox" id="allow-airport">允许乘坐市域机场线</label>
+        </section>
+        <section class="ticket" aria-label="会面站与预计用时" aria-live="polite">
+          <div class="ticket-top">
+            <svg class="meeting-art" viewBox="0 0 155 146" fill="none" stroke="#fff" stroke-width="2" aria-hidden="true">
+              <path opacity=".3" d="m5 146 37-37q5-5 13-5h22q16 0 16-16V67M155 124h-28q-10 0-17-7L65 72q-5-5-5-11V0M21 146v-15q0-7 6-13l44-44q6-7 16-7h20q9 0 14-6l34-34M145 146v-45q0-9-7-16l-23-23"/>
+              <g fill="#147b73"><circle cx="60" cy="36" r="4"/><circle cx="78" cy="104" r="5"/><circle cx="34" cy="117" r="4"/><circle cx="145" cy="124" r="4"/><circle cx="134" cy="48" r="3"/></g>
+              <path d="M115 40c0 14-22 31-22 31S71 54 71 40a22 22 0 1 1 44 0Z" fill="#bbf8dc" stroke="none"/>
+              <circle cx="93" cy="40" r="9" fill="#098478" stroke="none"/>
+            </svg>
+            <h2 id="station-label"></h2>
+            <strong id="choice"></strong>
+            <div id="choice-lines"></div>
+          </div>
+          <dl class="ticket-values">
+            <div><dt>平均用时</dt><dd id="average"></dd></div>
+            <div><dt>最长用时</dt><dd id="longest"></dd></div>
+            <div><dt>合计票价</dt><dd id="total-fare"></dd></div>
+          </dl>
+        </section>
+        <section class="panel map-panel" id="map-panel" aria-label="上海地铁会面地图">
+          <div class="section-head map-head">
+            <h2><svg class="icon"><use href="../planner-icons.svg#map"/></svg>会面地图</h2>
+            <div class="switcher" role="group" id="map-mode" aria-label="地图显示内容">
+              <button data-value="time" aria-pressed="true">最长用时</button>
+              <button data-value="lines" aria-pressed="false">地铁线路</button>
+            </div>
+          </div>
+          <div class="map-area">
+            <div id="map"></div>
+            <div class="map-picker"><svg class="icon"><use href="../planner-icons.svg#pin"/></svg>点击车站选择会面地点</div>
+          </div>
+          <div class="map-foot">
+            <div id="legend">
+              <span><i></i>≤30 分钟</span><span><i></i>31–45 分钟</span><span><i></i>46–60 分钟</span><span><i></i>&gt;60 分钟</span>
+              <span id="excluded"><i></i>未参与</span>
+            </div>
+            <span id="line-hint" hidden>线路颜色表示车站所属的地铁线路</span>
+            <span class="map-tip">滚轮缩放 · 拖动平移</span>
+          </div>
+        </section>
+        <div class="comparison">
+          <section class="panel details">
+            <div class="section-head">
+              <h2><svg class="icon"><use href="../planner-icons.svg#rank"/></svg>推荐会面站</h2>
+              <button class="text-button" id="custom" aria-haspopup="dialog"><svg class="icon"><use href="../planner-icons.svg#search"/></svg>自选车站</button>
+            </div>
+            <div class="rank-row column-labels"><span>车站</span><span>平均(分)</span><span>最长(分)</span><span>总票价</span></div>
+            <div id="ranking"></div>
+          </section>
+          <section class="panel details">
+            <div class="section-head">
+              <h2><svg class="icon"><use href="../planner-icons.svg#rail"/></svg><span id="destination"></span></h2>
+              <span id="spread"></span>
+            </div>
+            <div id="trips"></div>
+            <p id="exit-note" hidden></p>
+            <p class="note">展开行程，查看换乘、候车时间和返程末班车。</p>
+          </section>
+        </div>
+      </div>
+      <footer>
+        <span>按平峰时段估算 · 已包括候车和换乘步行</span>
+        <div><a href="../">地铁票价查询</a><a href="../last-train/">末班车查询</a></div>
+      </footer>
+    </div>
+  </main>
+  <dialog id="rules" aria-labelledby="rules-title">
+    <div class="dialog-head"><h2 id="rules-title">推荐说明</h2></div>
+    <article>
+      <h3>怎样选出会面站</h3>
+      <p>填写每个人的出发站，可以重复选择同一站。系统会为每个候选车站计算各人预计用时最短的路线。有人已经在会面站时，该人的用时与票价均为零。</p>
+      <p><b>时间均衡</b> 将平均用时与最长、最短用时之差相加，合计越小越靠前。<b>平均最短</b> 优先推荐大家合计用时较短的车站。<b>最早到齐</b> 以路程用时最长的那个人为准，适合同时出发。</p>
+      <p>排序使用未取整的时间。得分相同时，依次比较最长用时、平均用时、总换乘次数和合计票价。地图的颜色代表从各出发站到达该站所需的最长时间，按分钟取整。</p>
+      <h3>估算时间和票价</h3>
+      <p>行程从站台开始候车算起，包含乘车、换乘步行与候车。候车按平峰发车间隔的一半估算。请另行预留进站、安检和走到约定地点的时间。部分车站的站厅分开，建议提前约定出口。</p>
+      <p>普通地铁覆盖 415 座车站。允许乘坐市域机场线后会比较 418 座车站，包含机场线直达及有票价记录的站内换乘路线。各人单程票价按本站<a href="../">上海地铁票价查询</a>的调价后标准相加，未计优惠，估算票价标有“约”。</p>
+    </article>
+  </dialog>
+  <div role="status" id="notice" hidden></div>
+</body>
+</html>

@@ -36,9 +36,9 @@ function position(station) {
 
 // 每个转弯处使用一小段圆弧，共用区间的两条线路并排显示。
 function track(stops, line, spacing) {
-  const points = stops.flatMap(stop => {
+  const points = stops.flatMap((stop, index) => {
     let { x, y } = stop
-    if (line === '机场') return [[x, y], ...(airportBends[stop.name] ?? [])]
+    if (line === '机场' && index < stops.length - 1) return [[x, y], ...(airportBends[stop.name] ?? [])]
     if (stop.lines.includes('3') && stop.lines.includes('4') && (line === '3' || line === '4')) {
       const gap = line === '3' ? -spacing : spacing
       if (x < 55) x += gap
@@ -65,6 +65,75 @@ function changeText(change) {
   return (change > 0 ? '上涨 ' : '下降 ') + Math.abs(change) + ' 元'
 }
 
+// 在原线路上截取连续区间，反向行车同样沿用示意图上的转弯顺序。
+export function routeSections(lines, path) {
+  const sections = []
+  for (let i = 0; i < path.length - 1;) {
+    if (path[i] === path[i + 1]) { i++; continue }
+    let best
+    for (const line of lines) {
+      for (const stops of line.paths) {
+        const start = stops.indexOf(path[i])
+        if (start < 0) continue
+        for (const direction of [1, -1]) {
+          const first = !start && direction === -1 && stops[0] === stops.at(-1) ? stops.length - 1 : start
+          let end = first
+          let count = 0
+          while (i + count + 1 < path.length && stops[end + direction] === path[i + count + 1]) {
+            end += direction
+            count++
+          }
+          if (count && (!best || count > best.stops.length - 1)) {
+            best = { id: line.id, stops: stops.slice(Math.min(first, end), Math.max(first, end) + 1) }
+          }
+        }
+      }
+    }
+    if (!best) throw new RangeError('途经车站未相邻：' + path[i] + '、' + path[i + 1])
+    sections.push(best)
+    i += best.stops.length - 1
+  }
+  return sections
+}
+
+function timeColor(minutes) {
+  if (!Number.isFinite(minutes)) return '#9baabe'
+  return colors[minutes <= 30 ? 0 : minutes <= 45 ? 1 : minutes <= 60 ? 2 : 3]
+}
+
+function overlaps(box, x, y, w, h) {
+  return box.x < x + w && box.y < y + h && box.x + box.w > x && box.y + box.h > y
+}
+
+// 优先在站点上放置编号。起点相邻、重复或与会面站重合时，用引线把编号移到空处。
+export function originMarkers(origins, occupied, width, height) {
+  const markers = []
+  const boxes = [...occupied]
+  for (const [index, stop] of origins.entries()) {
+    const { px, py } = stop
+    if (px < 0 || px > width || py < 0 || py > height) continue
+    const fits = (x, y) => x >= 14 && x <= width - 14 && y >= 14 && y <= height - 14 &&
+      !boxes.some(box => overlaps(box, x - 13, y - 13, 26, 26)) &&
+      !origins.some((other, i) => i !== index && Math.hypot(x - other.px, y - other.py) < 17)
+    let point
+    if (fits(px, py)) point = [px, py]
+    for (let radius = 21; !point && radius <= Math.hypot(width, height); radius += 9) {
+      const steps = Math.ceil(2 * Math.PI * radius / 10)
+      for (let step = 0; step < steps; step++) {
+        const angle = 2 * Math.PI * step / steps
+        const x = px + radius * Math.sin(angle)
+        const y = py - radius * Math.cos(angle)
+        if (fits(x, y)) { point = [x, y]; break }
+      }
+    }
+    if (!point) continue
+    const [x, y] = point
+    markers.push({ stop, number: index + 1, x, y })
+    boxes.push({ x: x - 13, y: y - 13, w: 26, h: 26 })
+  }
+  return markers
+}
+
 export function createMap(container, stations, onSelect, lines) {
   const svg = element('svg', {
     class: 'metro-diagram', role: 'group', tabindex: 0,
@@ -72,10 +141,14 @@ export function createMap(container, stations, onSelect, lines) {
   })
   const drawing = element('g')
   const rails = element('g', { class: 'metro-rails' })
+  const selectedTrack = element('g', { class: 'metro-path' })
+  const halo = element('path', { stroke: 'white' })
+  const highlight = element('path', { stroke: '#2255d8' })
+  selectedTrack.append(halo, highlight)
   const dots = element('g')
   const labels = element('g')
   const pins = element('g')
-  drawing.append(element('path', { class: 'metro-river', d: river }), rails, dots)
+  drawing.append(element('path', { class: 'metro-river', d: river }), rails, selectedTrack, dots)
   svg.append(drawing, labels, pins)
   const tip = document.createElement('div')
   tip.className = 'metro-tooltip'
@@ -111,7 +184,9 @@ export function createMap(container, stations, onSelect, lines) {
   }
   stops.sort((a, b) => priority(b) - priority(a))
 
-  let from, to, changes, estimated
+  let from, to, changes, estimated, origins, minutes
+  let sections = []
+  let selected = new Set()
   let width, height, minScale, scale
   let originX, originY
   let aspect = 1
@@ -124,28 +199,49 @@ export function createMap(container, stations, onSelect, lines) {
   let tap
 
   function description(stop) {
+    if (origins) {
+      const names = origins.flatMap((origin, index) => origin === stop ? ['起点 ' + (index + 1)] : [])
+      if (stop.id === to) names.push('会面站')
+      if (minutes) {
+        const value = minutes[stop.id]
+        names.push(Number.isFinite(value) ? '最长 ' + value + ' 分钟' : '暂无用时')
+      }
+      return names.join(' · ')
+    }
     if (!changes || stop.id === from) return ''
     const amount = changes[stop.id]
     return changeText(amount) + (estimated?.[stop.id] && amount != null ? '（估算）' : '')
   }
 
   function paint() {
+    const spacing = Math.min(.35, radius * .56)
     for (const { node, route, id } of tracks) {
-      node.setAttribute('d', track(route, id, Math.min(.35, radius * .56)))
+      node.setAttribute('d', track(route, id, spacing))
     }
+    const d = sections.map(section => track(section.stops.map(id => byId.get(id)), section.id, spacing)).join(' ')
+    halo.setAttribute('d', d)
+    highlight.setAttribute('d', d)
+    halo.setAttribute('stroke-width', 2.6 * radius)
+    highlight.setAttribute('stroke-width', 1.55 * radius)
     for (const stop of stops) {
       const { id, lines, dot } = stop
       const change = changes?.[id]
       const transfer = lines.length > 1
       let color = transfer ? '#384e6a' : byLine.get(lines[0])
       let fill = 'white'
-      if (changes) {
+      if (minutes) {
+        color = 'white'
+        fill = timeColor(minutes[id])
+      } else if (changes) {
         color = 'white'
         fill = change == null ? '#9baabe' : colors[clamp(change, 0, 3)]
+      } else if (sections.length) {
+        color = selected.has(id) ? '#2255d8' : '#a7b8d1'
       }
       dot.setAttribute('fill', fill)
       dot.setAttribute('stroke', color)
-      dot.setAttribute('stroke-width', (changes ? .29 : .42) * radius)
+      dot.setAttribute('stroke-width', (changes || minutes ? .29 : .42) * radius)
+      dot.classList.toggle('on-path', selected.has(id))
       dot.setAttribute('r', radius * (transfer ? 1.12 : .9))
       dot.setAttribute('aria-label', [stop.name, description(stop)].filter(Boolean).join('，'))
     }
@@ -162,14 +258,13 @@ export function createMap(container, stations, onSelect, lines) {
       { x: 0, y: 0, w: 196, h: 58 },
       { x: width - 58, y: height - 140, w: 58, h: 140 }
     ]
-    const clash = (x, y, w, h) => occupied.some(box =>
-      box.x < x + w && box.y < y + h && box.x + box.w > x && box.y + box.h > y)
+    const clash = (x, y, w, h) => occupied.some(box => overlaps(box, x, y, w, h))
     const annotations = document.createDocumentFragment()
     const flags = document.createDocumentFragment()
     const size = clamp(10 + scale / 4, 11, 14)
     const r = radius * scale
 
-    const endpoints = [[from, '起点', '#2255d8'], [to, '终点', '#152b55']]
+    const endpoints = origins ? [[to, '会面', '#116954']] : [[from, '起点', '#2255d8'], [to, '终点', '#152b55']]
     for (const [id] of endpoints) {
       if (!id) continue
       const { px, py } = byId.get(id)
@@ -188,9 +283,23 @@ export function createMap(container, stations, onSelect, lines) {
         [mid, py - h * 2 - 24], [mid, py + h + 24],
         [4, py - h - 16], [width - 4 - w, py - h - 16]
       ]
-      const [x, y] = choices.find(([left, top]) =>
+      const fits = ([left, top]) =>
         left >= 3 && top >= 3 && left + w <= width - 3 && top + h <= height - 3 &&
-        !clash(left, top, w, h)) ?? [mid, py < height / 2 ? py + 16 : py - 16 - h]
+        !clash(left, top, w, h)
+      const placements = choices.filter(fits)
+      if (origins || sections.length) {
+        // 尽量保留标志附近的路线和站点，便于直接点选相邻站。
+        const weight = ([x, y]) => {
+          const covers = (stop, gap) => stop.px >= x - gap && stop.px <= x + w + gap &&
+            stop.py >= y - gap && stop.py <= y + h + gap
+          const length = Math.hypot(px - clamp(px, x, x + w), py - clamp(py, y, y + h))
+          const hidden = visible.filter(s => covers(s, r + 2))
+          return length / 12 + hidden.length + 100 * hidden.filter(s => selected.has(s.id)).length +
+            100 * (origins?.filter(s => covers(s, 12)).length ?? 0)
+        }
+        placements.sort((a, b) => weight(a) - weight(b))
+      }
+      const [x, y] = placements[0] ?? [mid, py < height / 2 ? py + 16 : py - 16 - h]
       const group = element('g', { class: 'metro-flag', fill: color, 'data-stop': id })
       group.append(
         element('path', { d: 'M' + [px, py] + 'L' + [clamp(px, x + 8, x + w - 8), y + h / 2], stroke: color, 'stroke-width': 2 }),
@@ -203,8 +312,30 @@ export function createMap(container, stations, onSelect, lines) {
       occupied.push({ x: x - 4, y: y - 4, w: w + 8, h: h + 8 })
     }
 
+    if (origins) {
+      const connectors = document.createDocumentFragment()
+      for (const { stop, number, x, y } of originMarkers(origins, occupied, width, height)) {
+        if (stop.px !== x || stop.py !== y) {
+          connectors.append(element('line', { class: 'metro-leader', x1: stop.px, y1: stop.py, x2: x, y2: y }))
+          if (stop.id !== to) connectors.append(element('circle', {
+            class: 'metro-anchor', cx: stop.px, cy: stop.py, r: 4, 'data-stop': stop.id
+          }))
+        }
+        const group = element('g', {
+          class: 'metro-origin', 'data-stop': stop.id, 'aria-label': '起点 ' + number + ' · ' + stop.name
+        })
+        group.append(
+          element('circle', { cx: x, cy: y, r: 11 }),
+          element('text', { x, y: y + 4 }, number)
+        )
+        flags.append(group)
+        occupied.push({ x: x - 13, y: y - 13, w: 26, h: 26 })
+      }
+      flags.prepend(connectors)
+    }
+
     // 两座机场站同时服务普通地铁，在线路中段标注市域机场线。
-    if (!changes && byLine.has('机场')) {
+    if (!changes && !minutes && !sections.length && byLine.has('机场')) {
       const x = (64 - cx) * scale * aspect + originX - 31
       const y = (74 - cy) * scale + originY + r + 4
       if (x > 0 && x + 62 < width && y > 0 && y + 16 < height &&
@@ -218,12 +349,15 @@ export function createMap(container, stations, onSelect, lines) {
       }
     }
 
+    if (selected.size) visible.sort((a, b) => Number(selected.has(b.id)) - Number(selected.has(a.id)))
     for (const stop of visible) {
       if (stop.id === from || stop.id === to) continue
       const { px, py, name, terminal, lines } = stop
-      if (scale < 6 && priority(stop) < 30) continue
-      if (scale < 9 && priority(stop) < 2) continue
-      const badge = !changes && terminal
+      if (!selected.has(stop.id)) {
+        if (scale < 6 && priority(stop) < 30) continue
+        if (scale < 9 && priority(stop) < 2) continue
+      }
+      const badge = !changes && !minutes && !sections.length && terminal
       const w = size * name.length + (badge ? 23 : 0)
       const h = size + 4
       const gap = r + 3
@@ -251,7 +385,7 @@ export function createMap(container, stations, onSelect, lines) {
         )
       }
       group.append(element('text', {
-        class: 'metro-label', x: x + (badge ? 23 : 0), y: y + size + .8,
+        class: selected.has(stop.id) ? 'metro-label on-path' : 'metro-label', x: x + (badge ? 23 : 0), y: y + size + .8,
         'font-size': size, 'font-weight': lines.length > 1 || terminal ? 650 : 500
       }, name))
       annotations.append(group)
@@ -268,7 +402,7 @@ export function createMap(container, stations, onSelect, lines) {
     const next = clamp(.16 * scale + 2.45, 2, 7) / scale
     if (next !== radius) {
       radius = next
-      rails.setAttribute('stroke-width', radius * (changes ? .76 : .9))
+      rails.setAttribute('stroke-width', radius * (changes || minutes ? .76 : .9))
       paint()
     }
     drawing.setAttribute('transform', 'translate(' + [originX - cx * scale * aspect, originY - cy * scale] + ') scale(' + [scale * aspect, scale] + ')')
@@ -425,7 +559,13 @@ export function createMap(container, stations, onSelect, lines) {
       to = state.to
       changes = state.changes
       estimated = state.estimated
+      origins = state.origins?.map(id => byId.get(id))
+      minutes = state.minutes
+      sections = routeSections(lines, state.path ?? [])
+      selected = new Set(state.path)
       svg.classList.toggle('is-fares', Boolean(changes))
+      svg.classList.toggle('is-times', Boolean(minutes))
+      svg.classList.toggle('has-path', Boolean(sections.length))
       radius = null
       schedule()
     },

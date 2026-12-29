@@ -12,6 +12,7 @@
 }
 
 .metro-river,
+.metro-path,
 .metro-rails {
   fill: none;
   stroke-linecap: round;
@@ -24,7 +25,13 @@
 }
 
 .metro-rails { opacity: .93; }
-.is-fares .metro-rails { opacity: .46; }
+.is-fares .metro-rails,
+.is-times .metro-rails { opacity: .46; }
+.metro-path, .metro-leader { pointer-events: none; }
+.has-path .metro-rails { opacity: .3; }
+.has-path circle[data-stop]:not(.on-path) { opacity: .7; }
+.has-path .metro-label:not(.on-path) { fill: #68809b; }
+.has-path .metro-label.on-path { fill: #1846ae; font-weight: 700; }
 .metro-diagram:focus:not(:focus-visible) { outline: none; }
 .metro-diagram:focus-visible { outline: 2px solid #2255d8; }
 .metro-diagram.is-over { cursor: pointer; }
@@ -44,7 +51,12 @@
   paint-order: stroke;
 }
 
-.metro-flag { filter: drop-shadow(0 2px 3px #18305635); }
+.metro-flag,
+.metro-origin { filter: drop-shadow(0 2px 3px #18305635); }
+.metro-origin circle,
+.metro-anchor { fill: #2255d8; stroke: #fff; stroke-width: 2px; }
+.metro-leader { stroke: #2255d8; stroke-width: 1.6px; }
+.metro-origin text,
 .metro-flag text,
 .metro-number {
   fill: white;

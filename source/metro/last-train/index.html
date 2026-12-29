@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#292968">
+  <meta name="description" content="查询上海地铁和市域机场线最晚出发时间，查看周五、周六延时运营区段、乘车方向和换乘余量。">
+  <title>上海地铁末班车查询 · csxsl's blog</title>
+  <link rel="icon" type="image/svg+xml" href="../last-train.svg">
+  <link rel="stylesheet" href="../style.css?v=4">
+  <link rel="stylesheet" href="../map.css?v=5">
+  <link rel="stylesheet" href="../planners.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body class="night">
+  <header class="masthead">
+    <div class="wrap topbar">
+      <img src="../last-train.svg" width="38" height="38" alt="">
+      <h1>上海地铁末班车查询</h1>
+      <span class="edition">含周末延时</span>
+      <nav>
+        <button id="rules-button"><svg class="icon"><use href="../planner-icons.svg#info"/></svg>查询说明</button>
+        <a href="/tools/"><svg class="icon"><use href="../planner-icons.svg#back"/></svg>返回工具页</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <noscript>请启用 JavaScript 查询末班车。</noscript>
+    <p id="loading" role="status">正在读取上海地铁时刻表…</p>
+    <div id="workspace" hidden>
+      <div class="planner-grid">
+        <section class="panel journey">
+          <div class="section-head">
+            <h2><svg class="icon"><use href="../planner-icons.svg#route"/></svg>选择行程</h2>
+            <button id="timetable" class="text-button" aria-haspopup="dialog">起点时刻表</button>
+            <button class="text-button" id="share"><svg class="icon"><use href="../planner-icons.svg#share"/></svg>复制链接</button>
+          </div>
+          <div class="trip-inputs">
+            <button class="stop" id="from" aria-haspopup="dialog">
+              <span class="stop-dot"></span>
+              <span class="stop-text"><span class="stop-caption">起点站</span><span class="stop-name"></span></span>
+              <span class="badges"></span><svg class="icon"><use href="../planner-icons.svg#down"/></svg>
+            </button>
+            <button class="stop" id="to" aria-haspopup="dialog">
+              <span class="stop-dot"></span>
+              <span class="stop-text"><span class="stop-caption">终点站</span><span class="stop-name"></span></span>
+              <span class="badges"></span><svg class="icon"><use href="../planner-icons.svg#down"/></svg>
+            </button>
+            <button id="swap-button" class="icon-button" title="交换起点和终点" aria-label="交换起点和终点"><svg class="icon"><use href="../planner-icons.svg#swap"/></svg></button>
+          </div>
+          <div class="switcher modes" id="day" role="group" aria-label="运营日">
+            <button data-value="weekday">周日至周四</button>
+            <button data-value="friday">周五</button>
+            <button data-value="saturday">周六</button>
+          </div>
+          <div class="settings">
+            <label>乘车方式
+              <select id="mode">
+                <option value="all">全部线路</option>
+                <option value="metro">仅普通地铁</option>
+                <option value="airport">经过市域机场线</option>
+              </select>
+            </label>
+            <label>每次换乘额外预留
+              <select id="buffer">
+                <option value="0">0 分钟</option>
+                <option value="3">3 分钟</option>
+                <option value="5">5 分钟</option>
+                <option value="10">10 分钟</option>
+              </select>
+            </label>
+          </div>
+        </section>
+        <section class="ticket" aria-label="末班车行程" aria-live="polite">
+          <div class="ticket-top">
+            <svg class="moon" viewBox="0 0 96 62" aria-hidden="true">
+              <path fill="#ffe59d" d="M50 5a19 19 0 1 0 24 24A20 20 0 0 1 50 5Z"/>
+              <path fill="#fff9df" d="m76 3 2 6 6 2-6 2-2 6-2-6-6-2 6-2ZM15 22l1.6 5 5 1.6-5 1.6-1.6 5-1.6-5-5-1.6 5-1.6Zm12-17 1 3 3 1-3 1-1 3-1-3-3-1 3-1Zm60 33 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z"/>
+            </svg>
+            <h2 id="departure-label"></h2>
+            <strong id="departure"></strong>
+            <p id="boarding"></p>
+          </div>
+          <dl class="ticket-values" id="statistics">
+            <div><dt>预计到达</dt><dd id="arrival"></dd></div>
+            <div><dt>全程用时</dt><dd id="duration-value"></dd></div>
+            <div><dt>换乘次数</dt><dd id="transfers"></dd></div>
+          </dl>
+        </section>
+        <section class="panel map-panel" id="map-panel" aria-label="上海地铁线路图">
+          <div class="section-head map-head">
+            <h2><svg class="icon"><use href="../planner-icons.svg#map"/></svg>末班车路线</h2>
+            <span id="map-caption"></span>
+          </div>
+          <div class="map-area">
+            <div id="map"></div>
+            <div class="map-picker">
+              <svg class="icon"><use href="../planner-icons.svg#pin"/></svg>点击车站设置
+              <button id="map-target" title="切换起点与终点"><span>终点</span><svg class="icon"><use href="../planner-icons.svg#swap"/></svg></button>
+            </div>
+          </div>
+          <div class="map-foot"><span id="path-caption"></span><span class="map-tip">滚轮缩放 · 拖动平移</span></div>
+        </section>
+        <section class="panel details" id="itinerary">
+          <div class="section-head">
+            <h2><svg class="icon"><use href="../planner-icons.svg#time"/></svg>乘车与换乘时间</h2>
+            <a id="fare-link" href="../">查询票价</a>
+          </div>
+          <ol id="schedule"></ol>
+          <p id="advice"></p>
+        </section>
+      </div>
+      <footer>
+        <span>时刻表更新于 <time id="data-date"></time> · 未含定点加班车和节假日临时安排</span>
+        <div><a href="../">地铁票价查询</a><a href="../meet/">多人见面地点推荐</a></div>
+      </footer>
+    </div>
+  </main>
+  <dialog id="board" aria-labelledby="board-title">
+    <div class="dialog-head"><h2 id="board-title"></h2></div>
+    <article>
+      <p id="board-day"></p>
+      <div id="departures"></div>
+      <p>列出本站各方向可上车的末班时刻。不同区段的终点可能不同，换乘还需核对后续班次。</p>
+    </article>
+  </dialog>
+  <dialog id="rules" aria-labelledby="rules-title">
+    <div class="dialog-head"><h2 id="rules-title">末班车查询说明</h2></div>
+    <article>
+      <h3>最晚几点上车</h3>
+      <p>选择出发当晚的运营日，凌晨的班次标为“次日”。默认按上海时间选择运营日，凌晨 3 点之前归入前一天。周五和周六会计算 1、7、8、9、10、13 号线部分区段的延时班次。“起点时刻表”列出该运营日从起点站出发的各方向末班车。</p>
+      <p>从终点往回查询每段能衔接的末班车。出发时间指列车在起点站的发车时间，请另外预留进站、安检和前往站台的时间。</p>
+      <h3>怎样计算换乘</h3>
+      <p>每次换乘先扣除通道步行时间，再检查剩余时间是否达到你设置的额外预留时间。换乘余量包含预留时间，可用于候车。途中遇到更早抵达的同方向列车，请根据终到站选择。</p>
+      <p>市域机场线可在景洪路和中春路站内换乘。两座机场航站楼的出站换乘未计入规划。</p>
+      <h3>哪些时间属于估算</h3>
+      <p>数据来自 icewithcola/shmetro 整理的上海地铁首末班车时刻表，换乘步行使用本站的地铁行程数据。没有逐班时刻的区间，按夜间 10 分钟、分支线路 12 分钟、延时运营和市域机场线 15 分钟的参考间隔推算较早班次。部分支线接入主线后的时间按站间运行时间估算。</p>
+      <p>页面会标明推算的班次。实际发车间隔会有变化，建议提早到达站台。虹桥火车站等站的定点加班车、节假日安排、临时延长运营、限流与晚点请查阅 Metro 大都会或车站公告。</p>
+    </article>
+  </dialog>
+  <div role="status" id="notice" hidden></div>
+</body>
+</html>
